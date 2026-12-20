@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OutputCaching;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace BoxieHub.Controllers
 {
@@ -27,9 +28,18 @@ namespace BoxieHub.Controllers
         }
 
         [HttpGet("{id:guid}")]
-        [OutputCache(VaryByRouteValueNames = ["id"], Duration = 60 * 60 * 24)]
         public async Task<IActionResult> GetImage(Guid id)
         {
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized();
+            var households = _context.HouseholdMembers.Where(m => m.UserId == userId).Select(m => m.HouseholdId);
+            var allowed = await _context.MediaLibraryItems.AnyAsync(m => m.FileUploadId == id && m.UserId == userId)
+                || await _context.Characters.AnyAsync(c => c.CustomImageId == id && c.HouseholdId.HasValue && households.Contains(c.HouseholdId.Value))
+                || await _context.ContentItems.AnyAsync(c => c.UploadId == id && households.Contains(c.HouseholdId));
+            if (!allowed)
+                return NotFound();
+
             FileUpload? fileUpload = await _context.FileUploads.FirstOrDefaultAsync(i => i.Id == id);
 
             if (fileUpload == null)
