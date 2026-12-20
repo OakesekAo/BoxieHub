@@ -45,6 +45,7 @@ public static class ServiceRegistrationExtensions
         // Register Tonie service (high-level business logic)
         services.AddScoped<ITonieService, TonieService>();
         services.AddScoped<IMediaLibraryService, MediaLibraryService>();
+        services.AddScoped<AudioFileImportService>();
         services.AddScoped<IStoragePreferenceService, StoragePreferenceService>();
         
         // Register toast notification service
@@ -127,6 +128,7 @@ public static class ServiceRegistrationExtensions
     private static IServiceCollection AddImportServices(this IServiceCollection services)
     {
         // Register YouTube import service
+        services.AddScoped<IYouTubeSource, YoutubeExplodeSource>();
         services.AddScoped<IYouTubeImportService, YouTubeImportService>();
         
         // Register Podcast import service
@@ -137,6 +139,7 @@ public static class ServiceRegistrationExtensions
         
         // Register import job service
         services.AddScoped<IImportJobService, ImportJobService>();
+        services.AddSingleton<ImportJobCancellation>();
         
         // Register Tonie upload job service
         services.AddScoped<Tonie.ITonieUploadJobService, Tonie.TonieUploadJobService>();

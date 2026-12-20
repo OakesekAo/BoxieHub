@@ -18,6 +18,40 @@ public class AlbumParityTests : IAsyncLifetime
     public async Task DisposeAsync() => await f.DisposeAsync();
 
     [Fact]
+    public async Task DeviceUploadWithoutBrowserMetadataRemainsUsableInAlbumPreview()
+    {
+        var preferences = new Mock<IStoragePreferenceService>();
+        preferences.Setup(p => p.GetDefaultProviderAsync(Owner, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(StorageProvider.Database);
+        var library = new MediaLibraryService(f.Factory, f.Storage.Object, preferences.Object,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<MediaLibraryService>.Instance);
+        var analysis = new BoxieHub.Services.Audio.AudioAnalysisService(
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<BoxieHub.Services.Audio.AudioAnalysisService>.Instance);
+        var uploads = new AudioFileImportService(library, analysis);
+        using var audio = new MemoryStream();
+        using (var writer = new BinaryWriter(audio, System.Text.Encoding.ASCII, true))
+        {
+            writer.Write(System.Text.Encoding.ASCII.GetBytes("RIFF")); writer.Write(32036);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt ")); writer.Write(16);
+            writer.Write((short)1); writer.Write((short)1); writer.Write(16000); writer.Write(32000);
+            writer.Write((short)2); writer.Write((short)16);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes("data")); writer.Write(32000);
+            writer.Write(new byte[32000]);
+        }
+        audio.Position = 0;
+        var item = await uploads.SaveAsync(Owner, audio, new MediaLibraryItemDto
+        {
+            Title = "Phone recording", OriginalFileName = "phone.wav",
+            DurationSeconds = 0, ContentType = "", FileSizeBytes = 0
+        });
+        Assert.Equal(1f, item.DurationSeconds);
+        Assert.Equal(32044, item.FileSizeBytes);
+        var album = await f.AlbumAsync(item.Id);
+        var preview = await f.Uploads.PreviewAsync(Owner, album.Id, "home", "tonie", AlbumUploadMode.Append);
+        Assert.Equal(f.Current.SecondsPresent + 1, preview.TotalSeconds);
+    }
+
+    [Fact]
     public async Task AlbumsRetainOrderAndRejectOtherUsersTracks()
     {
         var album = await f.AlbumAsync(3, 1, 2);

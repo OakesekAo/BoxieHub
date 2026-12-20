@@ -60,6 +60,7 @@ jobs:
           ASPNETCORE_URLS: http://localhost:8787
           ASPNETCORE_ENVIRONMENT: Production
         run: |
+          python BoxieHub.Tests/Browser/rss_fixture_server.py > /tmp/boxie-rss-fixture.log 2>&1 &
           (cd /tmp/boxie-publish && dotnet BoxieHub.dll) > /tmp/boxie-browser-server.log 2>&1 &
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://localhost:8787/healthz > /dev/null; then break; fi

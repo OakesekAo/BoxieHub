@@ -6,6 +6,7 @@ using BoxieHub.Models.BoxieCloud;
 using BoxieHub.Services;
 using BoxieHub.Services.Albums;
 using BoxieHub.Services.Family;
+using BoxieHub.Services.Import;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -36,6 +37,32 @@ var ct = timeout.Token;
 try
 {
     await using var db = await sp.GetRequiredService<IDbContextFactory<ApplicationDbContext>>().CreateDbContextAsync(ct);
+    if (args is ["--check-imports"])
+    {
+        // Reproduce the owner's failed downloads without saving files or
+        // retrying their production jobs. Never print URLs or query tokens.
+        foreach (var source in new[] { ImportSource.YouTube, ImportSource.Podcast })
+        {
+            var failed = await db.ImportJobs.AsNoTracking()
+                .Where(j => j.Source == source && j.Status == "Failed")
+                .OrderByDescending(j => j.Id).FirstOrDefaultAsync(ct);
+            if (failed is null) { Console.WriteLine($"IMPORT_SOURCE source={source} no_failed_job"); continue; }
+            try
+            {
+                using var download = source == ImportSource.YouTube
+                    ? await sp.GetRequiredService<IYouTubeImportService>().DownloadAudioAsync(failed.SourceUrl, ct: ct)
+                    : await sp.GetRequiredService<IPodcastImportService>().DownloadEpisodeAsync(failed.SourceUrl, ct: ct);
+                if (download.Length == 0) throw new InvalidOperationException("Empty download");
+                Console.WriteLine($"IMPORT_DOWNLOAD_PASS source={source} bytes={download.Length}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"IMPORT_DOWNLOAD_FAILED source={source} type={ex.GetType().Name}");
+                Environment.ExitCode = 2;
+            }
+        }
+        return;
+    }
     var credential = await db.TonieCredentials.AsNoTracking().SingleAsync(c => c.IsDefault, ct);
     var tonies = sp.GetRequiredService<ITonieService>();
     if (args.Length == 2 && args[0] == "--verify-job")

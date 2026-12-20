@@ -19,11 +19,15 @@ public class PodcastImportService : IPodcastImportService
     {
         _httpClient = httpClientFactory.CreateClient();
         _httpClient.Timeout = TimeSpan.FromMinutes(5);
+        // Some podcast CDNs reject anonymous clients, including RSS.com's media host.
+        _httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(
+            "BoxieHub/1.0 (+https://github.com/OakesekAo/BoxieHub)");
         _logger = logger;
     }
 
     public async Task<PodcastFeedInfo> GetFeedInfoAsync(string rssUrl, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         try
         {
             _logger.LogInformation("Fetching podcast RSS feed from: {Url}", rssUrl);
@@ -95,6 +99,10 @@ public class PodcastImportService : IPodcastImportService
             podcastInfo.IsValid = true;
             return podcastInfo;
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (HttpRequestException ex)
         {
             _logger.LogWarning(ex, "HTTP error fetching podcast feed: {Url}", rssUrl);
@@ -129,6 +137,7 @@ public class PodcastImportService : IPodcastImportService
         IProgress<double>? progress = null,
         CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         try
         {
             _logger.LogInformation("Downloading podcast episode from: {Url}", audioUrl);
@@ -137,34 +146,48 @@ public class PodcastImportService : IPodcastImportService
             response.EnsureSuccessStatusCode();
 
             var contentLength = response.Content.Headers.ContentLength ?? 0;
+            const long maxBytes = 200L * 1024 * 1024;
+            if (contentLength > maxBytes)
+                throw new InvalidOperationException("Episode exceeds the 200 MB import limit.");
             var buffer = new byte[8192];
             var totalBytesRead = 0L;
 
             var memoryStream = new MemoryStream();
 
-            using var downloadStream = await response.Content.ReadAsStreamAsync(ct);
-
-            while (true)
+            try
             {
-                var bytesRead = await downloadStream.ReadAsync(buffer, ct);
-                if (bytesRead == 0) break;
+                using var downloadStream = await response.Content.ReadAsStreamAsync(ct);
 
-                await memoryStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct);
-                totalBytesRead += bytesRead;
-
-                // Report progress
-                if (progress != null && contentLength > 0)
+                while (true)
                 {
-                    var progressPercentage = (double)totalBytesRead / contentLength;
-                    progress.Report(progressPercentage);
+                    var bytesRead = await downloadStream.ReadAsync(buffer, ct);
+                    if (bytesRead == 0) break;
+                    if (totalBytesRead + bytesRead > maxBytes)
+                        throw new InvalidOperationException("Episode exceeds the 200 MB import limit.");
+
+                    await memoryStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct);
+                    totalBytesRead += bytesRead;
+
+                    // Report progress
+                    if (progress != null && contentLength > 0)
+                    {
+                        var progressPercentage = (double)totalBytesRead / contentLength;
+                        progress.Report(Math.Min(1, progressPercentage));
+                    }
                 }
+
+                memoryStream.Position = 0;
+                progress?.Report(1);
+
+                _logger.LogInformation("Successfully downloaded episode ({Size} bytes)", memoryStream.Length);
+
+                return memoryStream;
             }
-
-            memoryStream.Position = 0;
-
-            _logger.LogInformation("Successfully downloaded episode ({Size} bytes)", memoryStream.Length);
-
-            return memoryStream;
+            catch
+            {
+                memoryStream.Dispose();
+                throw;
+            }
         }
         catch (Exception ex)
         {
@@ -240,7 +263,7 @@ public class PodcastImportService : IPodcastImportService
             return feed.ImageUrl.ToString();
 
         // Fallback to default
-        return "/images/podcast-placeholder.png";
+        return "/images/podcast-placeholder.svg";
     }
 
     /// <summary>

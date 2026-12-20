@@ -46,13 +46,13 @@
                 </div>
                 <div class="card-body">
                     <div class="mb-3">
-                        <label class="form-label">YouTube URL *</label>
-                        <input type="text"
+                        <label class="form-label" for="youtube-url">YouTube URL *</label>
+                        <input type="url" id="youtube-url" inputmode="url" autocomplete="off" spellcheck="false"
                                class="form-control @(validationError != null ? "is-invalid" : "")"
                                @bind="youtubeUrl"
                                @oninput="OnUrlChanged"
                                placeholder="https://www.youtube.com/watch?v=..."
-                               disabled="@isProcessing" />
+                               disabled="@(isProcessing || isLoadingPreview)" />
                         @if (validationError != null)
                         {
                             <div class="invalid-feedback d-block">
@@ -62,6 +62,7 @@
                         <small class="text-muted">
                             Paste any YouTube video URL (max 90 minutes)
                         </small>
+                    <div class="mt-3"><button type="button" class="btn btn-primary" @onclick="LoadPreview" disabled="@(isProcessing || isLoadingPreview || string.IsNullOrWhiteSpace(youtubeUrl))">Preview video</button></div>
                     </div>
 
                     @if (isLoadingPreview)
@@ -264,7 +265,6 @@ private string? validationError;
 private bool isLoadingPreview;
 private bool isProcessing;
 private List<ImportJob> recentJobs = new();
-private System.Threading.Timer? debounceTimer;
 private System.Threading.Timer? pollTimer;
 
     protected override async Task OnInitializedAsync()
@@ -279,16 +279,7 @@ private System.Threading.Timer? pollTimer;
         validationError = null;
         videoInfo = null;
 
-        // Debounce preview loading (wait 500ms after user stops typing)
-        debounceTimer?.Dispose();
-        debounceTimer = new System.Threading.Timer(async _ =>
-        {
-            await InvokeAsync(async () =>
-            {
-                await LoadPreview();
-                StateHasChanged();
-            });
-        }, null, TimeSpan.FromMilliseconds(500), Timeout.InfiniteTimeSpan);
+
     }
 
     private async Task LoadPreview()
@@ -476,7 +467,7 @@ private System.Threading.Timer? pollTimer;
 
     public void Dispose()
     {
-        debounceTimer?.Dispose();
+
         pollTimer?.Dispose();
     }
 }

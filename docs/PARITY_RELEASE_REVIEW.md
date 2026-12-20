@@ -10,6 +10,26 @@ Home and navigation lead to albums, Tonies, family listening and Add audio.
 The existing library, YouTube video/playlist imports, podcast subscriptions,
 metadata, chapter management, linked accounts, storage, notifications and job
 history remain accessible. Existing import screens share workflow navigation.
+The home page now shows the owner's real album collection, library totals,
+first-use guidance and listening shortcuts in Bootstrap phone-first grids.
+A five-action phone dock keeps albums, adding audio, Tonies and family reachable.
+The footer is compact and shows account-appropriate links.
+
+The reported YouTube and RSS failures happened before storage: both returned
+HTTP 403. The RSS media host accepts an honest BoxieHub User-Agent; the maintained
+YoutubeExplode client was updated from 6.5.6 to 6.6.4. Read-only Tower checks of
+the previously failed URLs downloaded 958,980 and 6,849,139 bytes respectively.
+Imports now have explicit preview/load actions. The worker serializes progress
+writes and coordinates cancellation with saving; bounded downloads dispose
+partial streams and reject overlong audio before saving.
+
+Device uploads read browser metadata from the local File without a server
+round trip, then send audio once. Server-side analysis repairs unknown browser
+duration before persistence. A temporary delete-on-close file bounds staging
+memory; real byte counts and the 200 MB limit are checked during streaming.
+Storage settings report the actual configured provider and library usage.
+Tower already has PostgreSQL 17 with persistent host storage; local database
+audio is tested. No extra PostgreSQL or MinIO container is required for this fix.
 
 Albums have ordered reusable library tracks, nested folders, covers inherited
 from ancestors, family visibility and optional shop prices. Folder import reads
@@ -52,19 +72,26 @@ A second security review accepted the stamp/circuit and current-album fixes;
 real browser acceptance additionally caught the need to redirect static routes
 after circuit revocation and input fields whose disabled buttons only updated
 on blur. SessionGuard and immediate input binding address those issues.
+Importer review additionally found and corrected cancellation during saving and
+zero-duration device uploads. Browser account cleanup exposed a migrated-schema
+owner-deletion failure that EnsureCreated-based tests had missed. The PostgreSQL
+tests now run actual migrations. Four family reference constraints use
+`NO ACTION DEFERRABLE INITIALLY DEFERRED`, allowing owner cascades to complete
+while still rejecting direct deletion of referenced tracks at commit.
+See [PostgreSQL's foreign-key semantics](https://www.postgresql.org/docs/17/ddl-constraints.html#DDL-CONSTRAINTS-FK).
 
 ## Automated evidence
 
-Stable Linux .NET 10 Release: **306 passed, 7 pre-existing skips, 0 failed**.
-The suite includes six disposable PostgreSQL tests: double voucher redemption,
+Stable Linux .NET 10 Release: **329 passed, 0 failed, 0 skipped**.
+The suite includes seven disposable PostgreSQL tests: double voucher redemption,
 concurrent purchases, duplicate confirmation, ordered membership rows, parent
-account deletion, and concurrent folder moves. Every test database has a unique
+account deletion, direct referenced-track rejection, and concurrent folder moves. Every test database has a unique
 `boxie_parity_test_` prefix and is deleted after use. No production DB is used for
 these concurrency tests.
 
-The seven pre-existing skips cover two fake-MP3 analysis cases, two structural
-import-processor placeholders, two upstream cancellation cases and an obsolete
-primary-constructor assertion. They remain explicit gaps, not successful tests.
+The prior skips and placeholder importer tests have been replaced by executable
+regressions: generated real MP3 audio, a hosted worker with actual database
+storage, cancellation propagation and a testable YouTube network boundary.
 The legacy Explicit live-cloud fixture is excluded; bounded live acceptance uses
 `tools/ParityCloudProbe` instead, without logging credentials or blanket mutation
 tests.
@@ -73,7 +100,7 @@ Coverage is measured with the Microsoft Code Coverage collector and
 `BoxieHub.Tests/coverage.runsettings`. New core service line coverage in the
 pre-final-guard run: AlbumService 98.1%, AlbumUploadService 96.8%,
 AlbumUploadProcessor 83.2%, FolderAlbumImportService 92.5%, FamilyService 97.3%.
-The whole application is about 33% instrumented line coverage; browser execution
+The whole application measured 36.1% instrumented line coverage before the final migration fix; browser execution
 is separate and not included in that figure. This release does **not** claim
 100% code coverage. Coverage and TRX artifacts are retained on Tower.
 

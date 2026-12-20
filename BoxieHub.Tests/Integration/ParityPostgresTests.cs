@@ -27,6 +27,8 @@ public class ParityPostgresTests
         connection = builder.ConnectionString;
         barrier.Reset();
         f = new ParityFixture(new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connection).AddInterceptors(barrier).Options);
+        await using (var migrated = await f.Factory.CreateDbContextAsync())
+            await migrated.Database.MigrateAsync();
         await f.SeedAsync();
     }
 
@@ -104,6 +106,18 @@ public class ParityPostgresTests
             Attempt(async () => { await f.Albums.SaveAlbumAsync(Owner, b.Id, "B", null, a.Id, false, 0, [2], b.Revision); }));
         Assert.That(outcomes.Count(x => x), Is.EqualTo(1));
         Assert.That((await f.Albums.GetAlbumsAsync(Owner)).Count(x => x.ParentId == null), Is.EqualTo(1));
+    }
+
+    [Test]
+    public async Task DirectReferencedTrackDeletionRemainsRejected()
+    {
+        await f.AlbumAsync(1);
+        await using var db = await f.Factory.CreateDbContextAsync();
+        db.MediaLibraryItems.Remove((await db.MediaLibraryItems.FindAsync(1))!);
+        Assert.ThrowsAsync<DbUpdateException>(async () => await db.SaveChangesAsync());
+        db.ChangeTracker.Clear();
+        Assert.That(await db.AlbumTracks.CountAsync(), Is.EqualTo(1));
+        Assert.That(await db.MediaLibraryItems.AnyAsync(m => m.Id == 1), Is.True);
     }
 
     [Test]

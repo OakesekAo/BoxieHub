@@ -6,7 +6,8 @@
 @using Microsoft.AspNetCore.Components.Forms
 @using System.ComponentModel.DataAnnotations
 @attribute [Authorize]
-@inject IMediaLibraryService MediaLibraryService
+@inject AudioFileImportService AudioFiles
+@inject ILogger<Upload> Logger
 @inject NavigationManager Navigation
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject IJSRuntime JS
@@ -51,6 +52,7 @@
                 <div class="mb-4">
                     <label class="form-label fw-bold">Audio File *</label>
                     <InputFile OnChange="HandleFileSelected" 
+                               id="audio-file"
                                accept=".mp3,.m4a,.ogg,.wav,.flac" 
                                class="form-control"
                                disabled="@isUploading" />
@@ -158,7 +160,7 @@
                 <div class="d-flex gap-2">
                     <button type="submit" 
                             class="btn btn-primary" 
-                            disabled="@(isUploading || selectedFile == null || string.IsNullOrWhiteSpace(uploadModel.Title))">
+                            disabled="@(isUploading || isCalculatingDuration || selectedFile == null || string.IsNullOrWhiteSpace(uploadModel.Title))">
                         @if (isUploading)
                         {
                             <span class="spinner-border spinner-border-sm me-2" role="status"></span>
@@ -264,19 +266,11 @@
             isCalculatingDuration = true;
             StateHasChanged();
 
-            // Read file into memory for JavaScript processing
-            const int maxAllowedSize = 200 * 1024 * 1024;
-            using var stream = selectedFile.OpenReadStream(maxAllowedSize);
-            using var ms = new MemoryStream();
-            await stream.CopyToAsync(ms);
-            var fileBytes = ms.ToArray();
-            
-            // Use JavaScript to detect audio duration
-            audioDurationSeconds = await JS.InvokeAsync<double>("getAudioDuration", 
-                fileBytes, 
-                selectedFile.ContentType);
+            // Read metadata from the browser's File directly. Audio bytes cross the
+            // circuit only once, when the user saves the track.
+            audioDurationSeconds = await JS.InvokeAsync<double>("boxieAudioFileDuration", "audio-file");
         }
-        catch (Exception ex)
+        catch (JSException)
         {
             // Don't block upload if duration detection fails
             audioDurationSeconds = 0;
@@ -345,7 +339,7 @@
                 Title = uploadModel.Title,
                 Description = uploadModel.Description,
                 Category = uploadModel.Category,
-                Tags = uploadModel.Tags,
+                Tags = tagsInput.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Distinct().ToList(),
                 ContentType = selectedFile.ContentType,
                 OriginalFileName = selectedFile.Name,
                 FileSizeBytes = selectedFile.Size,
@@ -355,7 +349,7 @@
             uploadProgress = "Saving to library...";
 
             // Upload to library
-            var item = await MediaLibraryService.AddToLibraryAsync(userId, stream, dto);
+            var item = await AudioFiles.SaveAsync(userId, stream, dto);
 
             successMessage = $"Successfully added '{item.Title}' to your library!";
             
@@ -364,13 +358,17 @@
             selectedFile = null;
             tagsInput = "";
 
-            // Navigate to library after a brief delay
-            await Task.Delay(1500);
             Navigation.NavigateTo("/library");
+        }
+        catch (WorkflowException ex)
+        {
+            errorMessage = ex.Message;
         }
         catch (Exception ex)
         {
-            errorMessage = $"Upload failed: {ex.Message}";
+            var reference = Guid.NewGuid().ToString("N")[..8];
+            Logger.LogError(ex, "Device audio upload failed. Reference {Reference}", reference);
+            errorMessage = $"Your file couldn’t be saved. Try again. Support reference: {reference}";
         }
         finally
         {

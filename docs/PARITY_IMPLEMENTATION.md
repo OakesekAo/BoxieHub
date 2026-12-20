@@ -25,6 +25,15 @@ Implementation is independent of the reference source.
   Balance updates, redemption and purchases must be atomic under concurrent requests.
 - Keep accounts, storage, individual tracks, metadata, chapter editing, imports,
   subscriptions, job history, notifications and feedback accessible.
+- Mobile-first Bootstrap home: show the family's real album collection, library
+  totals, quick actions, first-use guidance and a phone navigation dock.
+- Import entry points use explicit preview/load actions, visible progress and
+  completed library results. Device audio crosses the server boundary once;
+  server analysis recovers duration when browser codecs/metadata cannot.
+- Storage settings report the configured provider and actual library usage.
+  Tower already runs PostgreSQL 17 with persistent host storage. Database-backed
+  audio is usable without S3 or a second storage container. Keep configured
+  S3-compatible deployments supported; do not install unused infrastructure.
 
 ## Required evidence
 

@@ -1643,7 +1643,7 @@ namespace BoxieHub.Migrations
                     b.HasOne("BoxieHub.Models.Album", "Parent")
                         .WithMany()
                         .HasForeignKey("ParentId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("BoxieHub.Models.ApplicationUser", "User")
                         .WithMany()
@@ -1669,7 +1669,7 @@ namespace BoxieHub.Migrations
                     b.HasOne("BoxieHub.Models.MediaLibraryItem", "MediaLibraryItem")
                         .WithMany()
                         .HasForeignKey("MediaLibraryItemId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("Album");
@@ -1701,13 +1701,13 @@ namespace BoxieHub.Migrations
                     b.HasOne("BoxieHub.Models.Album", "Album")
                         .WithMany()
                         .HasForeignKey("AlbumId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("BoxieHub.Models.FamilyProfile", "FamilyProfile")
                         .WithMany()
                         .HasForeignKey("FamilyProfileId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("BoxieHub.Models.ApplicationUser", "User")
                         .WithMany()

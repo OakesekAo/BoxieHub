@@ -40,16 +40,19 @@ namespace BoxieHub.Data
         {
             base.OnModelCreating(builder);
             builder.Entity<Album>().Property(a => a.Revision).IsConcurrencyToken();
-            builder.Entity<Album>().HasOne(a => a.Parent).WithMany().HasForeignKey(a => a.ParentId).OnDelete(DeleteBehavior.Restrict);
+            // NO ACTION permits deferral: the matching migration makes these
+            // constraints initially deferred so parallel owner cascades complete.
+            // Direct deletion of a referenced album/track still fails at commit.
+            builder.Entity<Album>().HasOne(a => a.Parent).WithMany().HasForeignKey(a => a.ParentId).OnDelete(DeleteBehavior.NoAction);
             builder.Entity<Album>().HasOne(a => a.Cover).WithMany().HasForeignKey(a => a.CoverId).OnDelete(DeleteBehavior.SetNull);
             builder.Entity<Album>().HasIndex(a => new { a.UserId, a.ParentId });
             builder.Entity<AlbumTrack>().HasIndex(t => new { t.AlbumId, t.MediaLibraryItemId }).IsUnique();
-            builder.Entity<AlbumTrack>().HasOne(t => t.MediaLibraryItem).WithMany().OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<AlbumTrack>().HasOne(t => t.MediaLibraryItem).WithMany().OnDelete(DeleteBehavior.NoAction);
             builder.Entity<AlbumUpload>().Property(j => j.Revision).IsConcurrencyToken();
             builder.Entity<AlbumUpload>().HasIndex(j => new { j.UserId, j.RequestId }).IsUnique();
             builder.Entity<AlbumUpload>().HasIndex(j => j.Status);
-            builder.Entity<AlbumUpload>().HasOne(j => j.Album).WithMany().OnDelete(DeleteBehavior.Restrict);
-            builder.Entity<AlbumUpload>().HasOne(j => j.FamilyProfile).WithMany().OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<AlbumUpload>().HasOne(j => j.Album).WithMany().OnDelete(DeleteBehavior.NoAction);
+            builder.Entity<AlbumUpload>().HasOne(j => j.FamilyProfile).WithMany().OnDelete(DeleteBehavior.NoAction);
             builder.Entity<FamilyProfile>().Property(p => p.Revision).IsConcurrencyToken();
             builder.Entity<FamilySettings>().HasOne(s => s.User).WithOne()
                 .HasForeignKey<FamilySettings>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);

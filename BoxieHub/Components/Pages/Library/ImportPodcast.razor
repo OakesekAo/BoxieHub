@@ -35,13 +35,13 @@
                 </div>
                 <div class="card-body">
                     <div class="mb-3">
-                        <label class="form-label">Podcast RSS Feed URL *</label>
-                        <input type="text"
+                        <label class="form-label" for="podcast-url">Podcast RSS Feed URL *</label>
+                        <input type="url" id="podcast-url" inputmode="url" autocomplete="off" spellcheck="false"
                                class="form-control @(validationError != null ? "is-invalid" : "")"
                                @bind="rssUrl"
                                @oninput="OnUrlChanged"
                                placeholder="https://example.com/podcast/feed.xml"
-                               disabled="@isProcessing" />
+                               disabled="@(isProcessing || isLoadingFeed)" />
                         @if (validationError != null)
                         {
                             <div class="invalid-feedback d-block">
@@ -51,6 +51,7 @@
                         <small class="text-muted">
                             Paste the RSS feed URL of any podcast
                         </small>
+                    <div class="mt-3"><button type="button" class="btn btn-primary" @onclick="LoadFeed" disabled="@(isProcessing || isLoadingFeed || string.IsNullOrWhiteSpace(rssUrl))">Find episodes</button></div>
                     </div>
 
                     @if (isLoadingFeed)
@@ -376,7 +377,6 @@
     private bool saveAsSubscription = true;
     private string episodeSearchQuery = string.Empty;
     private List<ImportJob> recentJobs = new();
-    private System.Threading.Timer? debounceTimer;
     private System.Threading.Timer? pollTimer;
 
     private int SelectedCount => GetFilteredImportEpisodes().Count(e => e.IsSelected);
@@ -408,16 +408,7 @@
         podcastInfo = null;
         isAlreadySubscribed = false;
 
-        // Debounce feed loading (wait 800ms after user stops typing)
-        debounceTimer?.Dispose();
-        debounceTimer = new System.Threading.Timer(async _ =>
-        {
-            await InvokeAsync(async () =>
-            {
-                await LoadFeed();
-                StateHasChanged();
-            });
-        }, null, TimeSpan.FromMilliseconds(800), Timeout.InfiniteTimeSpan);
+
     }
 
     private async Task LoadFeed()
@@ -677,7 +668,7 @@
 
     public void Dispose()
     {
-        debounceTimer?.Dispose();
+
         pollTimer?.Dispose();
     }
 }

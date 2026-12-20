@@ -1,67 +1,16 @@
-﻿<div class="p-4 footerStyle text-light">
+<div class="footerStyle text-light py-4 px-3">
     <div class="container-xxl">
-        <div class="row row-cols-1 row-cols-md-3 g-4 text-center">
-            <div class="col order-last order-md-first text-md-start">
-                <div class="d-flex flex-column">
-                    <div class="mb-2">
-                        <i class="bi bi-box-seam-fill text-primary" style="font-size: 2rem;"></i>
-                        <span class="fw-bold ms-2" style="font-size: 1.25rem;">BoxieHub</span>
-                    </div>
-                    <p class="small mb-2">
-                        Your personal audio library for Tonies
-                    </p>
-                    <div class="small text-muted">
-                        &copy; @DateTime.Now.Year BoxieHub. All rights reserved.
-                    </div>
-                </div>
-            </div>
-            <div class="col d-flex flex-column justify-content-center">
-                <h6 class="fw-bold mb-3">Quick Links</h6>
-                <div class="d-flex flex-column gap-2 small">
-                    <a href="/" class="text-decoration-none text-light">Home</a>
-                    <a href="/Account/Login" class="text-decoration-none text-light">Sign In</a>
-                    <a href="/Account/Register" class="text-decoration-none text-light">Get Started</a>
-                    <a href="https://github.com/OakesekAo/BoxieHub" target="_blank" class="text-decoration-none text-light">
-                        <i class="bi bi-github"></i> GitHub
-                    </a>
-                </div>
-            </div>
-            <div class="col d-flex flex-column justify-content-center text-md-end">
-                <h6 class="fw-bold mb-3">Built By</h6>
-                <div class="mb-2">
-                    <a href="https://github.com/OakesekAo" class="text-light me-3" title="GitHub" target="_blank">
-                        <i class="bi bi-github" style="font-size: 1.5rem;"></i>
-                    </a>
-                    <a href="https://www.linkedin.com/in/oakesa/" class="text-light me-3" title="LinkedIn" target="_blank">
-                        <i class="bi bi-linkedin" style="font-size: 1.5rem;"></i>
-                    </a>
-                    <a href="https://dev.oaklynxstudios.com/" class="text-light" title="Portfolio" target="_blank">
-                        <i class="bi bi-globe2" style="font-size: 1.5rem;"></i>
-                    </a>
-                </div>
-                <div class="small">
-                    <div class="mb-1">
-                        <strong>Andrew Oakes</strong>
-                    </div>
-                    <a href="https://www.oaklynxstudios.com/" class="text-decoration-none text-light" target="_blank">
-                        Oak Lynx Studios
-                    </a>
-                </div>
-                <div class="small text-muted mt-2">
-                    Built with .NET 10 & Blazor
-                </div>
-            </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <a href="/" class="text-light text-decoration-none fw-bold"><i class="bi bi-box-seam-fill me-2" aria-hidden="true"></i>BoxieHub <span class="fw-normal small ms-2">A little story goes a long way.</span></a>
+            <nav class="d-flex flex-wrap gap-3 small" aria-label="Footer navigation">
+                <AuthorizeView Policy="ParentOnly"><Authorized><a href="/albums" class="text-light">Albums</a><a href="/library" class="text-light">Library</a><a href="/tonies/accounts" class="text-light">Linked accounts</a></Authorized><NotAuthorized><a href="/Account/Login" class="text-light">Sign in</a><a href="/Account/Register" class="text-light">Get started</a></NotAuthorized></AuthorizeView>
+                <a href="https://github.com/OakesekAo/BoxieHub" target="_blank" rel="noopener" class="text-light">GitHub</a>
+            </nav>
         </div>
-        <hr class="my-4 border-secondary" />
-        <div class="text-center small text-muted">
-            <p class="mb-0">
-                <i class="bi bi-info-circle"></i> 
-                BoxieHub is not affiliated with or endorsed by Boxine GmbH or tonies®. 
-                All trademarks are property of their respective owners.
-            </p>
+        <div class="d-flex flex-wrap justify-content-between gap-2 small text-muted mt-3">
+            <span>&copy; @DateTime.Now.Year BoxieHub</span>
+            <span>By <a href="https://dev.oaklynxstudios.com/" class="text-light" target="_blank" rel="noopener">Andrew Oakes</a> · <a href="https://www.oaklynxstudios.com/" class="text-light" target="_blank" rel="noopener">Oak Lynx Studios</a></span>
         </div>
+        <details class="small text-muted mt-3"><summary>About BoxieHub</summary><p class="mt-2 mb-1">BoxieHub is not affiliated with or endorsed by Boxine GmbH or tonies®. All trademarks are property of their respective owners.</p><p class="mb-0">Built with .NET 10 &amp; Blazor. <a href="https://github.com/OakesekAo" class="text-light" target="_blank" rel="noopener">Author’s GitHub</a> · <a href="https://www.linkedin.com/in/oakesa/" class="text-light" target="_blank" rel="noopener">LinkedIn</a></p></details>
     </div>
 </div>
-@code {
-
-}

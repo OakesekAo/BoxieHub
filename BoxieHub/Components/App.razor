@@ -34,6 +34,26 @@
             document.querySelector('[data-cf-theme]').setAttribute('data-cf-theme', theme);
         }
         window.boxieFolderPaths = (id) => Array.from(document.getElementById(id).files).map(file => file.webkitRelativePath || file.name);
+        window.boxieAudioFileDuration = (id) => new Promise((resolve) => {
+            const file = document.getElementById(id)?.files?.[0];
+            if (!file) { resolve(0); return; }
+            const audio = document.createElement('audio');
+            const url = URL.createObjectURL(file);
+            let timer;
+            const finish = (duration) => {
+                clearTimeout(timer);
+                audio.onloadedmetadata = audio.onerror = null;
+                audio.removeAttribute('src');
+                audio.load();
+                URL.revokeObjectURL(url);
+                resolve(Number.isFinite(duration) && duration > 0 ? duration : 0);
+            };
+            audio.preload = 'metadata';
+            audio.onloadedmetadata = () => finish(audio.duration);
+            audio.onerror = () => finish(0);
+            timer = setTimeout(() => finish(0), 8000);
+            audio.src = url;
+        });
 
         // Get audio file duration in seconds
         window.getAudioDuration = function(fileBytes, contentType) {

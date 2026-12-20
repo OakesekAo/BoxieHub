@@ -307,7 +307,7 @@ public class PodcastImportServiceTests
             async () => await _service.DownloadEpisodeAsync("https://example.com/episode.mp3"));
     }
 
-    [Fact(Skip = "HttpClient cancellation handling varies - test not reliable")]
+    [Fact]
     public async Task GetFeedInfoAsync_CancellationRequested_ThrowsOperationCanceledException()
     {
         // Arrange
@@ -362,6 +362,34 @@ public class PodcastImportServiceTests
                 StatusCode = HttpStatusCode.OK,
                 Content = new StringContent(content, Encoding.UTF8, "application/xml")
             });
+    }
+
+    [Fact]
+    public async Task DownloadEpisodeAsync_IdentifiesApplicationToMediaHost()
+    {
+        _mockHttpMessageHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync((HttpRequestMessage request, CancellationToken _) =>
+                new HttpResponseMessage(request.Headers.UserAgent.ToString().Contains("BoxieHub/")
+                    ? HttpStatusCode.OK : HttpStatusCode.Forbidden)
+                { Content = new ByteArrayContent([1, 2, 3]) });
+
+        using var result = await _service.DownloadEpisodeAsync("https://example.com/episode.mp3");
+        result.Length.Should().Be(3);
+    }
+
+    [Fact]
+    public async Task DownloadEpisodeAsync_RejectsOversizedResponseBeforeBuffering()
+    {
+        var content = new ByteArrayContent([]);
+        content.Headers.ContentLength = 201L * 1024 * 1024;
+        _mockHttpMessageHandler.Protected()
+            .Setup<Task<HttpResponseMessage>>("SendAsync",
+                ItExpr.IsAny<HttpRequestMessage>(), ItExpr.IsAny<CancellationToken>())
+            .ReturnsAsync(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.DownloadEpisodeAsync("https://example.com/large.mp3"));
     }
     private sealed class InlineProgress(Action<double> report) : IProgress<double>
     {

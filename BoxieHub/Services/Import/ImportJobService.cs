@@ -14,17 +14,19 @@ public class ImportJobService : IImportJobService
     private readonly IYouTubeImportService _youtubeService;
     private readonly IPodcastImportService _podcastService;
     private readonly ILogger<ImportJobService> _logger;
+    private readonly ImportJobCancellation _cancellation;
 
     public ImportJobService(
         IDbContextFactory<ApplicationDbContext> dbContextFactory,
         IYouTubeImportService youtubeService,
         IPodcastImportService podcastService,
-        ILogger<ImportJobService> logger)
+        ILogger<ImportJobService> logger, ImportJobCancellation cancellation)
     {
         _dbContextFactory = dbContextFactory;
         _youtubeService = youtubeService;
         _podcastService = podcastService;
         _logger = logger;
+        _cancellation = cancellation;
     }
 
     public async Task<ImportJob> CreateYouTubeImportJobAsync(
@@ -210,28 +212,31 @@ public class ImportJobService : IImportJobService
 
     public async Task<bool> CancelJobAsync(int jobId, string userId, CancellationToken ct = default)
     {
-        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(ct);
-        
-        var job = await dbContext.ImportJobs
-            .Where(j => j.Id == jobId && j.UserId == userId)
-            .FirstOrDefaultAsync(ct);
+        var gate = _cancellation.SavingGate;
+        await gate.WaitAsync(ct);
+        try
+        {
+            await using var dbContext = await _dbContextFactory.CreateDbContextAsync(ct);
+            var job = await dbContext.ImportJobs
+                .Where(j => j.Id == jobId && j.UserId == userId)
+                .FirstOrDefaultAsync(ct);
 
-        if (job == null)
-            return false;
+            if (job == null)
+                return false;
 
-        // Can only cancel pending or running jobs
-        if (job.StatusEnum is ImportJobStatus.Completed or ImportJobStatus.Failed or ImportJobStatus.Cancelled)
-            return false;
+            // Final statuses and committed saving cannot be cancelled.
+            if (job.StatusEnum is ImportJobStatus.Completed or ImportJobStatus.Failed or ImportJobStatus.Cancelled or ImportJobStatus.Saving)
+                return false;
 
-        job.StatusEnum = ImportJobStatus.Cancelled;
-        job.StatusMessage = "Cancelled by user";
-        job.CompletedAt = DateTimeOffset.UtcNow;
-
-        await dbContext.SaveChangesAsync(ct);
-        
-        _logger.LogInformation("Cancelled import job {JobId}", jobId);
-        
-        return true;
+            job.StatusEnum = ImportJobStatus.Cancelled;
+            job.StatusMessage = "Cancelled by user";
+            job.CompletedAt = DateTimeOffset.UtcNow;
+            await dbContext.SaveChangesAsync(ct);
+            _cancellation.Cancel(jobId);
+            _logger.LogInformation("Cancelled import job {JobId}", jobId);
+            return true;
+        }
+        finally { gate.Release(); }
     }
     
     public async Task<ImportJob> CreatePodcastImportJobAsync(

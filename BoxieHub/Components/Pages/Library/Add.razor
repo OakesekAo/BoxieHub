@@ -1,16 +1,18 @@
 @page "/library/add"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 
-<PageTitle>Add audio - BoxieHub</PageTitle>
+<PageTitle>Add audio — BoxieHub</PageTitle>
 <div class="workflow-page">
-    <header class="workflow-heading"><div><p class="eyebrow">Bring your favourites</p><h1>Add a little adventure</h1><p>Start with audio you love. Keep it in your library, then build an album.</p></div></header>
-    <div class="source-grid">
-        <a class="source-card" href="/library/upload"><i class="bi bi-file-earmark-music"></i><h2>Audio files</h2><p>Recordings, songs, and stories from your device.</p><span>Choose files →</span></a>
-        <a class="source-card" href="/albums/import"><i class="bi bi-folder2-open"></i><h2>A folder of albums</h2><p>Bring folders, ordered tracks, and cover pictures together.</p><span>Choose a folder →</span></a>
-        <a class="source-card" href="/library/import/youtube"><i class="bi bi-youtube"></i><h2>YouTube video</h2><p>Save the audio from a video to your library.</p><span>Import a video →</span></a>
-        <a class="source-card" href="/library/import/youtube/playlist"><i class="bi bi-music-note-list"></i><h2>YouTube playlist</h2><p>Collect a whole playlist for your next album.</p><span>Import a playlist →</span></a>
-        <a class="source-card" href="/library/import/podcast"><i class="bi bi-broadcast"></i><h2>Podcast feed</h2><p>Find episodes, subscribe, and keep favourites.</p><span>Add a podcast →</span></a>
-        <a class="source-card" href="/library/podcasts"><i class="bi bi-bookmark-heart"></i><h2>Saved podcasts</h2><p>Choose another episode from a podcast you follow.</p><span>Browse podcasts →</span></a>
-    </div>
-    <p class="mt-4"><a href="/albums">Browse albums</a> · <a href="/library">All library tracks</a></p>
+    <header class="workflow-heading"><div><p class="eyebrow">A new favourite starts here</p><h1>Bring your audio.</h1><p>Choose where it comes from. We’ll save it to your library, ready for an album.</p></div></header>
+    <section aria-labelledby="from-device"><h2 id="from-device" class="mb-3">From your device</h2><div class="row g-3">
+        <div class="col-md-6"><a class="import-source h-100" href="/library/upload"><span class="home-icon"><i class="bi bi-file-earmark-music" aria-hidden="true"></i></span><div><h3>Upload an audio file</h3><p>A recording, a song, or a story. MP3, M4A, WAV, OGG, or FLAC, up to 200 MB.</p><span>Choose a file <i class="bi bi-arrow-right" aria-hidden="true"></i></span></div></a></div>
+        <div class="col-md-6"><a class="import-source h-100" href="/albums/import"><span class="home-icon"><i class="bi bi-folder2-open" aria-hidden="true"></i></span><div><h3>Bring an album folder</h3><p>Keep your folders, track order, and covers together. Import a whole collection.</p><span>Choose a folder <i class="bi bi-arrow-right" aria-hidden="true"></i></span></div></a></div>
+    </div></section>
+    <section class="home-section" aria-labelledby="from-web"><h2 id="from-web" class="mb-3">From a link</h2><div class="row g-3">
+        <div class="col-md-4"><a class="import-source h-100" href="/library/import/youtube"><span class="home-icon"><i class="bi bi-youtube" aria-hidden="true"></i></span><div><h3>YouTube video</h3><p>Preview a video, edit its title, and save the audio. Up to 90 minutes.</p><span>Paste a video link <i class="bi bi-arrow-right" aria-hidden="true"></i></span></div></a></div>
+        <div class="col-md-4"><a class="import-source h-100" href="/library/import/youtube/playlist"><span class="home-icon"><i class="bi bi-music-note-list" aria-hidden="true"></i></span><div><h3>YouTube playlist</h3><p>Choose which videos to keep from a playlist. Up to 50 at a time.</p><span>Paste a playlist link <i class="bi bi-arrow-right" aria-hidden="true"></i></span></div></a></div>
+        <div class="col-md-4"><a class="import-source h-100" href="/library/import/podcast"><span class="home-icon"><i class="bi bi-broadcast" aria-hidden="true"></i></span><div><h3>Podcast feed</h3><p>Browse episodes from an RSS feed and follow the shows they love.</p><span>Paste a feed link <i class="bi bi-arrow-right" aria-hidden="true"></i></span></div></a></div>
+    </div></section>
+    <aside class="workflow-panel mt-4"><div class="d-flex flex-wrap justify-content-between align-items-center gap-3"><div><h2>Back for the next episode?</h2><p class="mb-0">Your saved podcasts are ready when you are.</p></div><a class="btn btn-outline-primary" href="/library/podcasts">My podcasts</a></div></aside>
+    <p class="mt-4 small">Already in your library? <a href="/albums/new">Create an album</a> or <a href="/library">browse all tracks</a>.</p>
 </div>
