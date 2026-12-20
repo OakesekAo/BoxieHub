@@ -1,11 +1,18 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY . .
-RUN dotnet publish BoxieHub/BoxieHub.csproj -c Release -o /out /p:UseAppHost=false
+COPY BoxieHub/BoxieHub.csproj BoxieHub/
+COPY BoxieHub.Client/BoxieHub.Client.csproj BoxieHub.Client/
+RUN dotnet restore BoxieHub/BoxieHub.csproj
+COPY BoxieHub/ BoxieHub/
+COPY BoxieHub.Client/ BoxieHub.Client/
+RUN dotnet publish BoxieHub/BoxieHub.csproj --no-restore -c Release -o /out /p:UseAppHost=false
+
+FROM node:24-bookworm-slim AS javascript
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 ARG YTDLP_RELEASE=latest
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl nodejs ffmpeg \
+COPY --from=javascript /usr/local/bin/node /usr/local/bin/node
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl libatomic1 ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /opt/yt-dlp \
     && case "$(dpkg --print-architecture)" in amd64) asset=yt-dlp_linux;; arm64) asset=yt-dlp_linux_aarch64;; *) exit 1;; esac \

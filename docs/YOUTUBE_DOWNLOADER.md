@@ -6,7 +6,9 @@ times out, fails its process operation or returns unusable JSON. Successful
 yt-dlp operations never call YoutubeExplode. User cancellations and application
 validation failures do not start a fallback.
 
-The container installs yt-dlp, Node.js and FFmpeg. The yt-dlp release download is
+The container installs yt-dlp, Node.js 24 from the official Node image, and FFmpeg.
+It does not rely on the distribution's potentially older Node package.
+The yt-dlp release download is
 checked against the upstream SHA256 manifest during image build. yt-dlp runs as
 the application user, without a shell, inherited configuration files or plugins.
 User links become canonical YouTube URLs passed as individual process arguments.
@@ -31,8 +33,8 @@ bundle a specific upstream tag when diagnosing a release regression.
 YoutubeExplode is a compiled .NET dependency and cannot safely replace itself
 inside a running application. Weekly Dependabot checks create dependency PRs;
 the regression/browser workflow verifies changes before normal release.
-Docker base images are also checked weekly. Node.js and FFmpeg receive package
-updates when the image is rebuilt; they are not mutated by the downloader updater.
+Docker base images (including Node.js) are also checked weekly. Node.js and FFmpeg
+receive updates when the image is rebuilt; they are not mutated by the downloader updater.
 
 Configuration under `YouTubeDownloader` (or matching environment variables):
 
