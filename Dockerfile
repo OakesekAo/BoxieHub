@@ -5,7 +5,7 @@ RUN dotnet publish BoxieHub/BoxieHub.csproj -c Release -o /out /p:UseAppHost=fal
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
-COPY --from=build /out .
+COPY --from=build --chown=app:app /out .
 RUN rm -f appsettings.Development.json && mkdir -p /home/app/.local/share/BoxieHub/DataProtectionKeys && chown -R app:app /home/app
 ENV ASPNETCORE_URLS=http://127.0.0.1:8781 \
     ASPNETCORE_ENVIRONMENT=Production \

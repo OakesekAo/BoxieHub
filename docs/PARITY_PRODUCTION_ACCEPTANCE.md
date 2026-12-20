@@ -22,7 +22,9 @@ Other Tower services were preserved.
 Tower uses persistent Docker PostgreSQL storage. No MinIO setup was required.
 The first deployment rolled back automatically after a configuration ownership
 failure. The corrected non-root image passed an isolated startup check before
-the successful deployment.
+the successful deployment. The repository Dockerfile also assigns published
+files to the runtime user so protected configuration remains readable on future
+standard builds.
 
 ## Bounded live cloud check
 
