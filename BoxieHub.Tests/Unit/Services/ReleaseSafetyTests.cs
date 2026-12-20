@@ -38,7 +38,7 @@ public class ReleaseSafetyTests
             return Task.FromResult(Requests == 1
                 ? new HttpResponseMessage(HttpStatusCode.OK) {
                     Content = new StringContent(
-                        "{\"access_token\":\"cached\",\"expires_in\":3600}", System.Text.Encoding.UTF8, "application/json") }
+                        "{\"access_token\":\"cached\",\"expires_in\":3600,\"token_type\":\"Bearer\"}", System.Text.Encoding.UTF8, "application/json") }
                 : new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("invalid credentials") });
         }
     }
