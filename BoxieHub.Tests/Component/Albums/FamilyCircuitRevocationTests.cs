@@ -31,11 +31,20 @@ public class FamilyCircuitRevocationTests : TestContext
             new Claim(identityOptions.ClaimsIdentity.UserIdClaimType, "parent"),
             new Claim(identityOptions.ClaimsIdentity.SecurityStampClaimType, "old-stamp")], "test"));
         provider.SetAuthenticationState(Task.FromResult(new AuthenticationState(principal)));
+        var calls = 0;
+        var inbound = new RevokedCircuitHandler(provider).CreateInboundActivityHandler(_ =>
+        {
+            calls++;
+            return Task.CompletedTask;
+        });
+        await inbound(null!);
         registry.Revoke("other-parent", "old-stamp");
         registry.Revoke("parent", "different-stamp");
         Assert.True((await provider.GetAuthenticationStateAsync()).User.Identity!.IsAuthenticated);
         registry.Revoke("parent", "old-stamp");
         Assert.False((await provider.GetAuthenticationStateAsync()).User.Identity!.IsAuthenticated);
+        await inbound(null!);
+        Assert.Equal(1, calls);
         provider.SetAuthenticationState(Task.FromResult(new AuthenticationState(principal)));
         ((IDisposable)provider).Dispose();
         registry.Revoke("parent", "old-stamp");

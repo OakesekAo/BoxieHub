@@ -20,6 +20,7 @@ public static class FamilyAuthorization
     public static void AddFamilyAuthorization(this IServiceCollection services)
     {
         services.AddSingleton<FamilySessionRevocation>();
+        services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler, RevokedCircuitHandler>();
         // Reject old cookies on their next HTTP request as well as revoking live
         // circuits. The new listener cookie receives the updated persisted stamp.
         services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);

@@ -25,6 +25,7 @@ namespace BoxieHub.Components.Account
         private readonly PersistingComponentStateSubscription subscription;
 
         private Task<AuthenticationState>? authenticationStateTask;
+        internal bool IsRevoked { get; private set; }
 
         public PersistingRevalidatingAuthenticationStateProvider(
             ILoggerFactory loggerFactory,
@@ -83,7 +84,10 @@ namespace BoxieHub.Components.Account
         {
             if (authenticationStateTask?.IsCompletedSuccessfully == true &&
                 FamilySessionRevocation.Matches(authenticationStateTask.Result.User, userId, stamp, options))
+            {
+                IsRevoked = true;
                 SetAuthenticationState(Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity()))));
+            }
         }
 
         private async Task OnPersistingAsync()
