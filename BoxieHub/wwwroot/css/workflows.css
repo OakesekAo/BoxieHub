@@ -28,3 +28,7 @@
 .workflow-page :focus-visible{outline:3px solid #ba790b;outline-offset:3px}.workflow-page .form-control:focus,.workflow-page .form-select:focus{border-color:#478c79;box-shadow:0 0 0 .2rem #478c7925}
 @media(max-width:767px){.workflow-page{padding:1.5rem 1rem 3rem}.workflow-columns,.source-grid{grid-template-columns:1fr}.artwork-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}.artwork-card{padding:.7rem}.artwork-card h2{font-size:1rem}.artwork-card .workflow-actions{gap:.35rem}.album-detail-heading{grid-template-columns:110px 1fr;gap:1rem}.album-detail-heading .workflow-actions{grid-column:1/-1}.upload-pictures{gap:1rem}.upload-pictures>div{width:42%}.track-list li{flex-wrap:wrap}.track-list audio{width:100%;max-width:100%}.workflow-panel{padding:1rem}.profile-avatar{font-size:3rem;padding:1rem}.workflow-heading>.workflow-actions{width:100%}}
 @media(prefers-reduced-motion:reduce){.artwork-card,.source-card{transition:none}.artwork-card:hover{transform:none}}
+
+/* Keep native file inputs and grid children within narrow phone panels. */
+.workflow-panel{min-width:0}.workflow-page input[type=file]{width:100%;min-width:0;max-width:100%}
+@media(max-width:767px){.workflow-columns,.source-grid{grid-template-columns:minmax(0,1fr)}}
