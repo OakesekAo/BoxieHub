@@ -7,7 +7,7 @@ COPY BoxieHub/ BoxieHub/
 COPY BoxieHub.Client/ BoxieHub.Client/
 RUN dotnet publish BoxieHub/BoxieHub.csproj -c Release -o /out /p:UseAppHost=false
 
-FROM node:24-bookworm-slim AS javascript
+FROM node:25-bookworm-slim AS javascript
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 ARG YTDLP_RELEASE=latest
