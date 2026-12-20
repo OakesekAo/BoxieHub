@@ -492,6 +492,10 @@ namespace BoxieHub.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Category")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
                     b.Property<DateTimeOffset?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -542,6 +546,10 @@ namespace BoxieHub.Migrations
                         .HasColumnType("integer");
 
                     b.Property<string>("StatusMessage")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Tags")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
@@ -679,6 +687,184 @@ namespace BoxieHub.Migrations
                     b.ToTable("MediaLibraryUsages");
                 });
 
+            modelBuilder.Entity("BoxieHub.Models.PodcastEpisodeCache", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AudioUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<DateTimeOffset>("CachedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<float>("DurationSeconds")
+                        .HasColumnType("real");
+
+                    b.Property<string>("EpisodeGuid")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<long>("FileSizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("FileUploadId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<int>("ImportCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("PublishDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("SavedPodcastId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AudioUrl")
+                        .HasDatabaseName("IX_PodcastEpisodeCache_AudioUrl");
+
+                    b.HasIndex("FileUploadId")
+                        .HasDatabaseName("IX_PodcastEpisodeCache_FileUploadId");
+
+                    b.HasIndex("SavedPodcastId")
+                        .HasDatabaseName("IX_PodcastEpisodeCache_PodcastId");
+
+                    b.HasIndex("SavedPodcastId", "EpisodeGuid")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PodcastEpisodeCache_PodcastId_Guid");
+
+                    b.ToTable("PodcastEpisodeCache");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.PodcastSubscription", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("IsFavorite")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("LastAccessed")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("SavedPodcastId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("SubscribedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsFavorite")
+                        .HasDatabaseName("IX_PodcastSubscriptions_IsFavorite");
+
+                    b.HasIndex("LastAccessed")
+                        .HasDatabaseName("IX_PodcastSubscriptions_LastAccessed");
+
+                    b.HasIndex("SavedPodcastId");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_PodcastSubscriptions_UserId");
+
+                    b.HasIndex("UserId", "SavedPodcastId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_PodcastSubscriptions_UserId_PodcastId");
+
+                    b.ToTable("PodcastSubscriptions");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.SavedPodcast", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Author")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("FeedUrl")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
+
+                    b.Property<DateTimeOffset?>("LastFetched")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("Modified")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("TotalEpisodes")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FeedUrl")
+                        .IsUnique()
+                        .HasDatabaseName("IX_SavedPodcasts_FeedUrl");
+
+                    b.HasIndex("LastFetched")
+                        .HasDatabaseName("IX_SavedPodcasts_LastFetched");
+
+                    b.ToTable("SavedPodcasts");
+                });
+
             modelBuilder.Entity("BoxieHub.Models.SyncJob", b =>
                 {
                     b.Property<int>("Id")
@@ -774,6 +960,79 @@ namespace BoxieHub.Migrations
                         .HasDatabaseName("IX_TonieCredentials_UserId_IsDefault");
 
                     b.ToTable("TonieCredentials");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.TonieUploadJob", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ChapterTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("Completed")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("HouseholdId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("MediaLibraryItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Modified")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ProgressPercentage")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RetryCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("Started")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("StatusMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("SyncResultJson")
+                        .HasColumnType("text");
+
+                    b.Property<string>("TonieId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MediaLibraryItemId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("TonieUploadJobs");
                 });
 
             modelBuilder.Entity("BoxieHub.Models.UserStorageAccount", b =>
@@ -1186,6 +1445,43 @@ namespace BoxieHub.Migrations
                     b.Navigation("MediaLibraryItem");
                 });
 
+            modelBuilder.Entity("BoxieHub.Models.PodcastEpisodeCache", b =>
+                {
+                    b.HasOne("BoxieHub.Models.FileUpload", "FileUpload")
+                        .WithMany()
+                        .HasForeignKey("FileUploadId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("BoxieHub.Models.SavedPodcast", "SavedPodcast")
+                        .WithMany("Episodes")
+                        .HasForeignKey("SavedPodcastId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("FileUpload");
+
+                    b.Navigation("SavedPodcast");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.PodcastSubscription", b =>
+                {
+                    b.HasOne("BoxieHub.Models.SavedPodcast", "SavedPodcast")
+                        .WithMany("Subscriptions")
+                        .HasForeignKey("SavedPodcastId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoxieHub.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("SavedPodcast");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BoxieHub.Models.SyncJob", b =>
                 {
                     b.HasOne("BoxieHub.Models.ContentItem", "ContentItem")
@@ -1218,6 +1514,25 @@ namespace BoxieHub.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.TonieUploadJob", b =>
+                {
+                    b.HasOne("BoxieHub.Models.MediaLibraryItem", "MediaLibraryItem")
+                        .WithMany()
+                        .HasForeignKey("MediaLibraryItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoxieHub.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MediaLibraryItem");
 
                     b.Navigation("User");
                 });
@@ -1332,6 +1647,13 @@ namespace BoxieHub.Migrations
             modelBuilder.Entity("BoxieHub.Models.MediaLibraryItem", b =>
                 {
                     b.Navigation("Usages");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.SavedPodcast", b =>
+                {
+                    b.Navigation("Episodes");
+
+                    b.Navigation("Subscriptions");
                 });
 #pragma warning restore 612, 618
         }

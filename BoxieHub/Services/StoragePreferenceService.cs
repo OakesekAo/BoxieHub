@@ -45,7 +45,9 @@ public class StoragePreferenceService : IStoragePreferenceService
             preference = new UserStoragePreference
             {
                 UserId = userId,
-                DefaultProvider = StorageProvider.S3Railway,
+                DefaultProvider = !string.IsNullOrEmpty(_configuration["S3Storage:AccessKey"])
+                    && !string.IsNullOrEmpty(_configuration["S3Storage:SecretKey"])
+                    ? StorageProvider.S3Railway : StorageProvider.Database,
                 Created = DateTimeOffset.UtcNow
             };
             

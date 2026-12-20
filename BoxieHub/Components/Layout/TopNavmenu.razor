@@ -1,7 +1,8 @@
-﻿<nav class="navbar navbar-expand-lg navStyle" data-bs-theme="dark">
+<nav class="navbar navbar-expand-lg navStyle" data-bs-theme="dark">
     <div class="container-xxl">
-        <a href="/" class="me-3">
-            <img src="/images/MagicCodeSquareLogo.png" height="40"/>
+        <a href="/" class="navbar-brand d-flex align-items-center me-3">
+            <i class="bi bi-box-seam-fill text-primary" style="font-size: 2rem; margin-right: 0.5rem;"></i>
+            <span class="fw-bold" style="font-size: 1.5rem;">BoxieHub</span>
         </a>
         <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle Navigation">
             <span class="navbar-toggler-icon"></span>
@@ -26,16 +27,43 @@
                             </NavLink>
                         </li>
                         <li class="nav-item">
+                            <NavLink class="nav-link" href="tonies/uploads"><i class="bi bi-clock-history"></i> Upload History</NavLink>
+                        </li>
+                        <li class="nav-item">
                             <NavLink class="nav-link" href="library">
                                 <i class="bi bi-collection-play"></i>
                                 <span>Media Library</span>
                             </NavLink>
                         </li>
                         <li class="nav-item">
-                            <NavLink class="nav-link" href="library/import/youtube">
-                                <i class="bi bi-youtube"></i>
-                                <span>Import from YouTube</span>
+                            <NavLink class="nav-link" href="library/podcasts">
+                                <i class="bi bi-broadcast"></i>
+                                <span>My Podcasts</span>
                             </NavLink>
+                        </li>
+                        <li class="nav-item dropdown">
+                            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
+                                <i class="bi bi-plus-circle"></i>
+                                <span>Import Audio</span>
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li>
+                                    <NavLink class="dropdown-item" href="library/import/youtube">
+                                        <i class="bi bi-youtube text-danger"></i> YouTube
+                                    </NavLink>
+                                </li>
+                                <li>
+                                    <NavLink class="dropdown-item" href="library/import/podcast">
+                                        <i class="bi bi-broadcast text-info"></i> Podcast RSS
+                                    </NavLink>
+                                </li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li>
+                                    <NavLink class="dropdown-item" href="library/upload">
+                                        <i class="bi bi-upload text-success"></i> Upload File
+                                    </NavLink>
+                                </li>
+                            </ul>
                         </li>
                         <li class="nav-item dropdown">
                             <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">

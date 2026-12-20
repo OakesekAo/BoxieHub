@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
+using Microsoft.AspNetCore.Http;
+using System.Security.Claims;
 
 namespace BoxieHub.Tests.Unit.Controllers;
 
@@ -27,6 +29,19 @@ public class UploadsControllerTests : TestBase
         _mockFileStorageService = new Mock<IFileStorageService>();
         _mockLogger = new Mock<ILogger<UploadsController>>();
         _controller = new UploadsController(DbContext, _mockFileStorageService.Object, _mockLogger.Object);
+        _controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
+        _controller.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, "test-user")], "test"));
+    }
+
+    private void AddOwnedUpload(FileUpload upload)
+    {
+        DbContext.FileUploads.Add(upload);
+        DbContext.MediaLibraryItems.Add(new MediaLibraryItem
+        {
+            UserId = "test-user", FileUploadId = upload.Id, Title = "Test upload"
+        });
+        DbContext.SaveChanges();
     }
 
     [Test]
@@ -43,8 +58,7 @@ public class UploadsControllerTests : TestBase
             Provider = StorageProvider.Database,
             StoragePath = null
         };
-        DbContext.FileUploads.Add(fileUpload);
-        DbContext.SaveChanges();
+        AddOwnedUpload(fileUpload);
 
         // Act
         var result = await _controller.GetImage(fileUpload.Id);
@@ -77,8 +91,7 @@ public class UploadsControllerTests : TestBase
             StoragePath = storagePath,
             UserStorageAccountId = null
         };
-        DbContext.FileUploads.Add(fileUpload);
-        DbContext.SaveChanges();
+        AddOwnedUpload(fileUpload);
 
         // Mock S3 download
         var s3Stream = new MemoryStream(imageData);
@@ -127,8 +140,7 @@ public class UploadsControllerTests : TestBase
             Provider = StorageProvider.Database,
             StoragePath = null
         };
-        DbContext.FileUploads.Add(fileUpload);
-        DbContext.SaveChanges();
+        AddOwnedUpload(fileUpload);
 
         // Act
         var result = await _controller.GetImage(fileUpload.Id);
@@ -152,8 +164,7 @@ public class UploadsControllerTests : TestBase
             StoragePath = storagePath,
             UserStorageAccountId = null
         };
-        DbContext.FileUploads.Add(fileUpload);
-        DbContext.SaveChanges();
+        AddOwnedUpload(fileUpload);
 
         // Mock S3 failure
         _mockFileStorageService
@@ -186,8 +197,7 @@ public class UploadsControllerTests : TestBase
             StoragePath = storagePath,
             UserStorageAccountId = storageAccountId
         };
-        DbContext.FileUploads.Add(fileUpload);
-        DbContext.SaveChanges();
+        AddOwnedUpload(fileUpload);
 
         // Mock Dropbox download
         var dropboxStream = new MemoryStream(imageData);

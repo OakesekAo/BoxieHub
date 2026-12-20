@@ -2,6 +2,7 @@ using BoxieHub.Data;
 using BoxieHub.Services.Sync;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 namespace BoxieHub.Controllers;
 
@@ -42,7 +43,12 @@ public class SyncController : ControllerBase
     {
         try
         {
-            var userId = User.FindFirst("sub")?.Value ?? "system";
+            var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(userId))
+                return Unauthorized();
+            if (!await _dbContext.Devices.AnyAsync(d => d.Id == deviceId
+                && _dbContext.HouseholdMembers.Any(m => m.HouseholdId == d.HouseholdId && m.UserId == userId), cancellationToken))
+                return NotFound();
             
             // Load the assignment to get the content item and upload
             var assignment = await _dbContext.ContentAssignments
@@ -102,6 +108,10 @@ public class SyncController : ControllerBase
         var job = await _syncJobService.GetJobAsync(jobId, cancellationToken);
         if (job == null)
             return NotFound(new { error = "Sync job not found" });
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId) || !await _dbContext.HouseholdMembers.AnyAsync(
+            m => m.HouseholdId == job.HouseholdId && m.UserId == userId, cancellationToken))
+            return NotFound();
 
         return Ok(job);
     }
@@ -116,7 +126,11 @@ public class SyncController : ControllerBase
     [HttpGet("households/{householdId}/jobs")]
     public async Task<IActionResult> GetJobsAsync(int householdId, [FromQuery] int? limit = null, CancellationToken cancellationToken = default)
     {
-        var jobs = await _syncJobService.GetJobsAsync(householdId, limit ?? 50, cancellationToken);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(userId) || !await _dbContext.HouseholdMembers.AnyAsync(
+            m => m.HouseholdId == householdId && m.UserId == userId, cancellationToken))
+            return NotFound();
+        var jobs = await _syncJobService.GetJobsAsync(householdId, Math.Clamp(limit ?? 50, 1, 200), cancellationToken);
         return Ok(jobs);
     }
 }

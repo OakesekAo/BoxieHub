@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.HttpOverrides;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,6 +34,12 @@ builder.Services.AddScoped<ITonieCredentialService, TonieCredentialService>();
 
 builder.Services.AddControllers();
 builder.Services.AddHttpClient();
+builder.Services.AddAuthorization();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Only the local reverse proxy is trusted; direct backend access is loopback-only.
+});
 
 // Register BoxieCloud services (C# Tonie Cloud implementation)
 builder.Services.AddBoxieCloudServices(builder.Configuration);
@@ -61,6 +68,14 @@ builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSe
 
 var app = builder.Build();
 
+if (builder.Configuration.GetValue<bool>("migrate"))
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.MigrateAsync();
+    return;
+}
+
+app.UseForwardedHeaders();
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
@@ -77,9 +92,14 @@ else
 app.UseHttpsRedirection();
 
 app.UseStaticFiles();
+app.UseAuthentication();
+app.UseAuthorization();
 app.UseAntiforgery();
 
 app.UseOutputCache();
+
+// Serve framework assets, including the Blazor runtime, from the publish manifest.
+app.MapStaticAssets();
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode()
@@ -89,6 +109,11 @@ app.MapRazorComponents<App>()
 // Add additional endpoints required by the Identity /Account Razor components.
 app.MapAdditionalIdentityEndpoints();
 
-app.MapControllers();
+app.MapControllers().RequireAuthorization();
+app.MapGet("/healthz", async (IDbContextFactory<ApplicationDbContext> factory) =>
+{
+    await using var db = await factory.CreateDbContextAsync();
+    return await db.Database.CanConnectAsync() ? Results.Ok(new { status = "ok" }) : Results.StatusCode(503);
+}).AllowAnonymous();
 
 app.Run();

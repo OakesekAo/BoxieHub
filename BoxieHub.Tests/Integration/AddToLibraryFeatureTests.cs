@@ -34,7 +34,7 @@ public class AddToLibraryFeatureTests : TestBase
         var dbContextFactory = new Mock<IDbContextFactory<ApplicationDbContext>>();
         dbContextFactory
             .Setup(x => x.CreateDbContextAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(DbContext);
+            .ReturnsAsync(() => new ApplicationDbContext(DatabaseOptions));
         
         _service = new MediaLibraryService(
             dbContextFactory.Object,

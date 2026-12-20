@@ -1,9 +1,19 @@
-# BoxieHub
-# BoxieHub 🎵📦
+# Tower / Linux deployment
 
-**Self-hosted media management platform for Toniebox Creative Tonies**
+The current application targets .NET 10 and includes the family landing page,
+podcast imports and queued Tonie uploads. `Dockerfile` supports Linux hosting;
+the deployment must preserve application keys and back up PostgreSQL and files.
+New accounts use database file storage when S3 is not configured.
 
-BoxieHub is a modern, self-hosted web application that simplifies managing audio content for your Toniebox Creative Tonies. Import from YouTube, organize your media library, and sync content to your Tonies—all from one beautiful interface.
+See the [release review](docs/TOWER_RELEASE_REVIEW.md) for test evidence and
+remaining real-device checks. Registration currently uses on-page confirmation;
+email delivery and password-reset delivery are not configured automatically.
+
+# BoxieHub ????
+
+**Your personal media hub for Toniebox Creative Tonies**
+
+BoxieHub makes it easy to manage audio content for your family's Toniebox Creative Tonies. Import from YouTube, organize your media library, and sync content to your Tonies�all from one intuitive web app that runs in your home.
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Blazor](https://img.shields.io/badge/Blazor-Interactive-512BD4?logo=blazor)](https://dotnet.microsoft.com/apps/aspnet/web-apps/blazor)
@@ -12,35 +22,35 @@ BoxieHub is a modern, self-hosted web application that simplifies managing audio
 
 ---
 
-## ✨ Features
+## ? Features
 
-### 🎵 **Media Library**
+### ?? **Media Library**
 - **Import from YouTube** - Extract audio from any YouTube video (max 90 minutes)
 - **Playlist Import** - Batch import up to 50 videos from YouTube playlists
 - **Direct Upload** - Upload your own audio files (MP3, M4A, OGG, WAV)
 - **Smart Organization** - Tag, categorize, and search your media
 - **Reusable Content** - Use the same audio on multiple Tonies
 
-### 🧸 **Tonie Management**
+### ?? **Tonie Management**
 - **Multi-Account Support** - Connect multiple Toniebox accounts
 - **Automatic Sync** - Pulls your Tonies, households, and chapters
 - **Custom Images** - Upload custom artwork for your Tonies
 - **Chapter Management** - Edit titles, reorder, delete chapters
 - **Real-time Status** - See storage usage and transcoding status
 
-### ☁️ **Flexible Storage**
+### ?? **Flexible Storage**
 - **Database Storage** - Store small files directly in PostgreSQL
 - **S3-Compatible Storage** - MinIO, Railway S3, AWS S3 support
 - **External Cloud** - Dropbox and Google Drive integration (coming soon)
 - **User Preferences** - Choose default storage per user
 
-### 🔒 **Security & Privacy**
-- **Self-Hosted** - Your data stays on your server
-- **Encrypted Credentials** - Tonie account passwords encrypted with ASP.NET Data Protection
-- **Multi-User Support** - Each user has isolated content and settings
-- **Role-Based Access** - Admin and user roles
+### ?? **Privacy & Control**
+- **Run at Home** - Your data stays on your computer/network
+- **Encrypted Credentials** - Tonie account passwords protected with ASP.NET Data Protection
+- **Family Friendly** - Set up once, entire household can use it
+- **No Cloud Required** - Everything runs locally (except Tonie API calls)
 
-### 🚀 **Modern Architecture**
+### ?? **Modern Architecture**
 - **Blazor Server + WebAssembly** - Fast, interactive UI
 - **Background Processing** - YouTube imports run asynchronously
 - **Smart Caching** - Database-first with API sync fallback
@@ -48,7 +58,7 @@ BoxieHub is a modern, self-hosted web application that simplifies managing audio
 
 ---
 
-## 📸 Screenshots
+## ?? Screenshots
 
 ### Media Library
 <details>
@@ -76,16 +86,78 @@ BoxieHub is a modern, self-hosted web application that simplifies managing audio
 
 ---
 
-## 🚀 Quick Start
+## ?? Quick Start
 
-### Prerequisites
+### How to Run BoxieHub
 
+**Choose your setup method:**
+
+1. **?? Railway** (Easiest) - Cloud hosting, always accessible (~$5-20/month)
+2. **?? Docker** - Run on your home computer
+3. **?? Manual** - Install on Windows/Mac/Linux (advanced)
+
+---
+
+### Option 1: Railway (Recommended for Most Families)
+
+[![Deploy on Railway](https://railway.app/button.svg)](https://railway.app/new/template/boxiehub)
+
+**Best for:** Families who want it to "just work"
+
+**What you get:**
+- ? Always accessible (from home or away)
+- ? Automatic backups
+- ? No computer needs to stay on
+- ? HTTPS with custom domain support
+
+**Cost:** ~$5-20/month depending on usage (first $5 free)
+
+**Steps:**
+1. Click "Deploy on Railway"
+2. Connect your GitHub account
+3. Wait ~3 minutes for setup
+4. Open the URL and register
+5. Start managing your Tonies!
+
+**?? Detailed guide:** [docs/DEPLOY_RAILWAY.md](docs/DEPLOY_RAILWAY.md)
+
+---
+
+### Option 2: Docker (Run at Home)
+
+**Best for:** Families with a computer that stays on (home server, NAS, old laptop)
+
+**Prerequisites:**
+- [Docker Desktop](https://www.docker.com/products/docker-desktop)
+- A [Toniebox account](https://meine.tonies.com/)
+
+```bash
+# Clone the repository
+git clone https://github.com/OakesekAo/BoxieHub.git
+cd BoxieHub
+
+# Start all services (PostgreSQL + MinIO + App)
+docker-compose up -d
+
+# Wait for services to start (~30 seconds)
+# Open browser to http://localhost:5000
+```
+
+That's it! PostgreSQL and MinIO storage are automatically configured.
+
+**?? Detailed guide:** [docs/DEPLOY_DOCKER.md](docs/DEPLOY_DOCKER.md)
+
+---
+
+### Option 3: Manual Setup (Advanced Users)
+
+**Prerequisites:**
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 - [PostgreSQL 14+](https://www.postgresql.org/download/)
 - [MinIO](https://min.io/) or S3-compatible storage (optional)
 - A [Toniebox account](https://meine.tonies.com/)
 
-### Installation
+**Manual Setup Steps:**
 
 1. **Clone the repository**
    ```bash
@@ -93,13 +165,25 @@ BoxieHub is a modern, self-hosted web application that simplifies managing audio
    cd BoxieHub
    ```
 
-2. **Set up the database**
+2. **Set up PostgreSQL**
    ```bash
    # Install PostgreSQL, then create a database
    createdb boxiehub
    ```
 
-3. **Configure connection string**
+3. **Set up MinIO (optional)**
+   ```bash
+   # Using Docker
+   docker run -d \
+     --name minio \
+     -p 9000:9000 \
+     -p 9001:9001 \
+     -e "MINIO_ROOT_USER=minioadmin" \
+     -e "MINIO_ROOT_PASSWORD=minioadmin" \
+     minio/minio server /data --console-address ":9001"
+   ```
+
+4. **Configure application**
    
    Create `BoxieHub/appsettings.Development.json`:
    ```json
@@ -118,23 +202,29 @@ BoxieHub is a modern, self-hosted web application that simplifies managing audio
    }
    ```
 
-4. **Run database migrations**
+5. **Run database migrations**
    ```bash
    cd BoxieHub
    dotnet ef database update
    ```
 
-5. **Start the application**
+6. **Start the application**
    ```bash
    dotnet run
    ```
 
-6. **Open your browser**
+7. **Open your browser**
    Navigate to `https://localhost:7120` and register an account!
+
+**For detailed setup guides:**
+- [Railway Deployment Guide](docs/DEPLOY_RAILWAY.md)
+- [Docker Deployment Guide](docs/DEPLOY_DOCKER.md)
+- [Manual Deployment Guide](docs/DEPLOY_MANUAL.md)
+- [Cost Optimization Tips](docs/COST_OPTIMIZATION.md)
 
 ---
 
-## 🔧 Configuration
+## ?? Configuration
 
 ### Database (Required)
 
@@ -166,10 +256,10 @@ For external media storage, configure S3-compatible settings:
 ```
 
 **Supported S3 Providers:**
-- ✅ MinIO (self-hosted)
-- ✅ Railway S3
-- ✅ AWS S3
-- ✅ Any S3-compatible service
+- ? MinIO (self-hosted)
+- ? Railway S3
+- ? AWS S3
+- ? Any S3-compatible service
 
 ### User Secrets (Development)
 
@@ -183,7 +273,7 @@ dotnet user-secrets set "S3Storage:SecretKey" "your-secret-key"
 
 ---
 
-## 📚 Documentation
+## ?? Documentation
 
 ### User Guides
 - [Getting Started](docs/USER_GUIDE.md) *(coming soon)*
@@ -204,55 +294,64 @@ dotnet user-secrets set "S3Storage:SecretKey" "your-secret-key"
 
 ---
 
-## 🗺️ Roadmap
+## ??? Roadmap
 
-### ✅ Phase 1: Foundation (Complete)
+### ? Phase 1-3: Foundation & Core Features (Complete)
 - [x] User authentication & authorization
-- [x] PostgreSQL database integration
-- [x] Toniebox account management
-- [x] Basic Tonie sync from Tonie Cloud API
-
-### ✅ Phase 2: Media Library (Complete)
-- [x] Upload audio files
+- [x] PostgreSQL database with EF Core
+- [x] Toniebox account management (multi-account support)
+- [x] Tonie sync with smart caching
 - [x] Media library with tags & categories
-- [x] S3-compatible storage integration
-- [x] Reusable content system
-
-### ✅ Phase 3: YouTube Import (Complete)
-- [x] Single video import
-- [x] Playlist batch import
-- [x] Background processing
-- [x] Progress tracking
-
-### 🚧 Phase 4: Advanced Features (In Progress)
+- [x] S3-compatible storage (MinIO, Railway, AWS)
+- [x] YouTube single video import
+- [x] YouTube playlist batch import (up to 50 videos)
+- [x] Background job processing
+- [x] Real-time progress tracking
 - [x] Custom Tonie images
 - [x] Chapter editing & reordering
-- [ ] Podcast RSS feed import
+- [x] Podcast RSS feed import
+
+### ?? Phase 4: Infrastructure & Optimization (Current)
+**Goal:** Improve performance, reduce costs, fix critical bugs
+
+- [ ] Background job processing for Tonie uploads (fixes timeout errors)
+- [ ] Audio compression (mono 64kbps for Toniebox)
+- [ ] Usage analytics dashboard (help users track their bandwidth/storage)
+- [ ] Multi-user accounts (family sharing)
+- [ ] Automatic podcast episode sync
 - [ ] Direct URL audio import
-- [ ] Bulk operations
 
-### 📋 Phase 5: Cloud Storage (Planned)
-- [ ] Dropbox integration
-- [ ] Google Drive integration
-- [ ] OneDrive support
-- [ ] Storage quota management
+### ?? Phase 5: Advanced Features (Planned)
+**Goal:** Power user features and automation
 
-### 🎯 Phase 6: Polish & UX (Planned)
-- [ ] Mobile app (MAUI)
-- [ ] Dark mode
+- [ ] Scheduled uploads (cron-based Tonie updates)
+- [ ] Audio splitting (divide long files into chapters)
+- [ ] Batch operations (bulk delete, bulk tag)
 - [ ] Advanced search & filters
-- [ ] Audio editing (trim, normalize)
-- [ ] Batch audio processing
+- [ ] Webhook support (trigger actions on events)
 
-### 🌐 Phase 7: Community (Future)
+### ?? Phase 6: Cloud Storage Integrations (Planned)
+**Goal:** More storage options for users
 
-- [ ] Content recommendations
-- [ ] User profiles & avatars
-- [ ] Activity feed
+- [ ] Dropbox OAuth integration
+- [ ] Google Drive OAuth integration
+- [ ] OneDrive support
+- [ ] Storage migration tools
+
+### ?? Phase 7: Polish & Community (Future)
+**Goal:** Better UX and community features
+
+- [ ] Mobile-responsive improvements
+- [ ] Dark mode
+- [ ] Audio waveform visualization
+- [ ] API access (REST API for automation)
+- [ ] Community feature requests
+
+> **Note:** For managed hosting options and premium features roadmap, see [docs/MANAGED_HOSTING.md](docs/MANAGED_HOSTING.md)
 
 ---
 
-## 🏗️ Architecture
+## ??? Architecture
 
 ### Tech Stack
 
@@ -274,35 +373,35 @@ dotnet user-secrets set "S3Storage:SecretKey" "your-secret-key"
 - ASP.NET Data Protection (encryption)
 
 **External APIs:**
-
+- Tonie Cloud API (official)
 - YoutubeExplode (video/playlist metadata)
 
 ### Project Structure
 
 ```
 BoxieHub/
-├── BoxieHub/                    # Main web application
-│   ├── Components/              # Blazor components
-│   │   ├── Pages/              # Routable pages
-│   │   ├── Layout/             # Layout components
-│   │   └── Account/            # Auth components
-│   ├── Controllers/            # API controllers
-│   ├── Data/                   # EF Core context
-│   ├── Models/                 # Domain models
-│   ├── Services/               # Business logic
-│   │   ├── BoxieCloud/        # Tonie API client
-│   │   ├── Import/            # YouTube import
-│   │   ├── Storage/           # File storage
-│   │   └── Sync/              # Background sync
-│   └── Migrations/            # EF migrations
-├── BoxieHub.Client/           # Blazor WebAssembly
-├── BoxieHub.Tests/            # Unit & integration tests
-└── docs/                      # Documentation
+??? BoxieHub/                    # Main web application
+?   ??? Components/              # Blazor components
+?   ?   ??? Pages/              # Routable pages
+?   ?   ??? Layout/             # Layout components
+?   ?   ??? Account/            # Auth components
+?   ??? Controllers/            # API controllers
+?   ??? Data/                   # EF Core context
+?   ??? Models/                 # Domain models
+?   ??? Services/               # Business logic
+?   ?   ??? BoxieCloud/        # Tonie API client
+?   ?   ??? Import/            # YouTube import
+?   ?   ??? Storage/           # File storage
+?   ?   ??? Sync/              # Background sync
+?   ??? Migrations/            # EF migrations
+??? BoxieHub.Client/           # Blazor WebAssembly
+??? BoxieHub.Tests/            # Unit & integration tests
+??? docs/                      # Documentation
 ```
 
 ---
 
-## 🧪 Testing
+## ?? Testing
 
 ### Run Unit Tests
 ```bash
@@ -316,35 +415,35 @@ dotnet test --filter Category=Integration
 ```
 
 ### Test Coverage
-- ✅ Unit tests for services
-- ✅ Integration tests for workflows
-- ✅ Controller tests with mocks
-- 🚧 E2E tests (coming soon)
+- ? Unit tests for services
+- ? Integration tests for workflows
+- ? Controller tests with mocks
+- ?? E2E tests (coming soon)
 
 ---
 
-## 🤝 Contributing
+## ?? Contributing
 
 We welcome contributions! Here's how you can help:
 
-### 🐛 Report Bugs
+### ?? Report Bugs
 - Use the [Issue Tracker](https://github.com/OakesekAo/BoxieHub/issues)
 - Include steps to reproduce
 - Mention your environment (.NET version, OS, browser)
 
-### 💡 Suggest Features
+### ?? Suggest Features
 - Open a [Feature Request](https://github.com/OakesekAo/BoxieHub/issues/new?labels=enhancement)
 - Describe the use case
 - Explain expected behavior
 
-### 🔧 Submit Pull Requests
+### ?? Submit Pull Requests
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Commit your changes (`git commit -m 'Add amazing feature'`)
 4. Push to the branch (`git push origin feature/amazing-feature`)
 5. Open a Pull Request
 
-### 📝 Development Setup
+### ?? Development Setup
 ```bash
 # Clone your fork
 git clone https://github.com/YOUR_USERNAME/BoxieHub.git
@@ -367,13 +466,13 @@ dotnet test
 
 ---
 
-## 📜 License
+## ?? License
 
 This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
 
 ---
 
-## 🙏 Acknowledgments
+## ?? Acknowledgments
 
 ### Built With
 - [ASP.NET Core](https://dotnet.microsoft.com/apps/aspnet) - Microsoft
@@ -386,7 +485,7 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 
 ### Inspired By
 - [Tonie Cloud API](https://api.tonie.cloud/) - Official Toniebox API
-- [tonies®](https://tonies.com/) - For creating an amazing audio system for kids
+- [tonies�](https://tonies.com/) - For creating an amazing audio system for kids
 
 ### Special Thanks
 - To all contributors who help make BoxieHub better
@@ -395,9 +494,9 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 
 ---
 
-## ⚠️ Disclaimer
+## ?? Disclaimer
 
-**BoxieHub is an independent project and is not affiliated with, endorsed by, or sponsored by Boxine GmbH or tonies®.**
+**BoxieHub is an independent project and is not affiliated with, endorsed by, or sponsored by Boxine GmbH or tonies�.**
 
 - This application uses the official Tonie Cloud API
 - You must have a valid Toniebox account to use this application
@@ -407,21 +506,21 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 
 ---
 
-## 📞 Contact & Support
+## ?? Contact & Support
 
 ### Need Help?
-- 📖 [Documentation](docs/) - Read the guides
-- 💬 [Discussions](https://github.com/OakesekAo/BoxieHub/discussions) - Ask questions
-- 🐛 [Issues](https://github.com/OakesekAo/BoxieHub/issues) - Report bugs
+- ?? [Documentation](docs/) - Read the guides
+- ?? [Discussions](https://github.com/OakesekAo/BoxieHub/discussions) - Ask questions
+- ?? [Issues](https://github.com/OakesekAo/BoxieHub/issues) - Report bugs
 
 ### Stay Updated
-- ⭐ Star this repository to show support
-- 👀 Watch for updates and new releases
-- 🔔 Subscribe to release notifications
+- ? Star this repository to show support
+- ?? Watch for updates and new releases
+- ?? Subscribe to release notifications
 
 ---
 
-## 📊 Project Stats
+## ?? Project Stats
 
 ![GitHub stars](https://img.shields.io/github/stars/OakesekAo/BoxieHub?style=social)
 ![GitHub forks](https://img.shields.io/github/forks/OakesekAo/BoxieHub?style=social)
@@ -434,8 +533,8 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 
 <div align="center">
 
-**Made with ❤️ for parents and their little ones**
+**Made with ?? for parents and their little ones**
 
-[⬆ Back to Top](#boxiehub-)
+[? Back to Top](#boxiehub-)
 
 </div>

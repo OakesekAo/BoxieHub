@@ -82,6 +82,13 @@ public class BoxieAuthService : IBoxieAuthService
     /// <summary>
     /// Request OAuth token from Tonie Cloud
     /// </summary>
+    public async Task ValidateCredentialsAsync(string username, string password, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(username);
+        ArgumentException.ThrowIfNullOrWhiteSpace(password);
+        await RequestTokenAsync(username, password, ct);
+    }
+
     private async Task<TonieTokenResponse> RequestTokenAsync(string username, string password, CancellationToken ct)
     {
         _logger.LogInformation("Requesting token with client_id: {ClientId}", CLIENT_ID);
