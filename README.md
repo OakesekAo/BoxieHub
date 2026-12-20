@@ -9,6 +9,10 @@ See the [release review](docs/TOWER_RELEASE_REVIEW.md) for test evidence and
 remaining real-device checks. Registration currently uses on-page confirmation;
 email delivery and password-reset delivery are not configured automatically.
 
+The [short-token repair review](docs/SHORT_TOKEN_RELEASE_REVIEW.md) records the
+real-account loading fix. The [CreativeManager comparison](docs/CREATIVE_MANAGER_PARITY.md)
+tracks verified workflows, retained BoxieHub features and remaining parity gaps.
+
 # BoxieHub ????
 
 **Your personal media hub for Toniebox Creative Tonies**
