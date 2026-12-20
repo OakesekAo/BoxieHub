@@ -15,7 +15,8 @@
 
 <PageTitle>Import YouTube Playlist - BoxieHub</PageTitle>
 
-<div class="container mt-4">
+<div class="workflow-page">
+    <BoxieHub.Components.Shared.LibraryWorkflowNav />
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="/library">Library</a></li>
@@ -193,8 +194,8 @@
                         <div class="col-md-8">
                             <i class="bi bi-info-circle"></i>
                             <strong>@GetSelectedCount() videos selected</strong> 
-                            • @FormatSelectedDuration() total duration
-                            • ~@GetEstimatedFileSize() estimated size
+                            â€¢ @FormatSelectedDuration() total duration
+                            â€¢ ~@GetEstimatedFileSize() estimated size
                             @if (!string.IsNullOrEmpty(selectedCategory))
                             {
                                 <br />

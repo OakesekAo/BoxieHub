@@ -1,0 +1,115 @@
+# Albums, family listening and workflow release review
+
+Date: 2026-12-20. Baseline: `bb51e1f` (short-token repair, PR #4).
+Scope: `PARITY_IMPLEMENTATION.md` and the workflows in `CREATIVE_MANAGER_PARITY.md`.
+The implementation is independent; no reference application code or artwork was copied.
+
+## Delivered behavior
+
+Home and navigation lead to albums, Tonies, family listening and Add audio.
+The existing library, YouTube video/playlist imports, podcast subscriptions,
+metadata, chapter management, linked accounts, storage, notifications and job
+history remain accessible. Existing import screens share workflow navigation.
+
+Albums have ordered reusable library tracks, nested folders, covers inherited
+from ancestors, family visibility and optional shop prices. Folder import reads
+up to 500 files/500 MB, orders audio by filename, imports cover pictures and honors
+`.hidden` markers. A failed file is reported without hiding successful imports.
+
+Album upload is album → Tonie → review → confirm → durable progress. Append is
+explicit; replacement additionally requires acknowledgement. The worker stages
+all files, rechecks ownership, assignments, album revision, capacity and cloud
+contents, then applies one ordered chapter-list PATCH. Transcoding is polled.
+An interrupted or uncertain PATCH is never automatically repeated. Single-track
+uploads and chapter edits share the same per-Tonie mutation gate. Reorder now
+refreshes cloud chapters under that gate and rejects stale membership.
+
+Current-album cards require completed jobs, all confirmed chapter IDs and
+unchanged album revision/track metadata. Pending and uncertain jobs are separate.
+Editing an uploaded album invalidates its current-content association rather than
+misrepresenting what is on the Tonie.
+
+Family profiles have avatars and assigned Tonies. Selecting a profile rotates
+the parent's persisted security stamp, signs a restricted listener cookie, and
+revokes old connected parent circuits. A shared session guard redirects revoked
+tabs; old parent cookies fail on their next request. Parent login is required to
+return to administration. Audio/artwork endpoints check listener visibility,
+unlocks, ownership and current household membership. Covers of locked albums
+remain visible in the shop catalogue.
+
+The optional shop is off by default. Parents grant earned credits and create
+one-use vouchers; listeners unlock an album once and reuse it. Balance changes,
+ledger rows, purchases and voucher redemption commit atomically with optimistic
+concurrency checks. This is a family credit system, not money/payment processing.
+
+## Independent review
+
+The implement, ASP.NET Core, code-review and PR skills were used. Separate
+standards and spec reviews identified and corrected stale reordering, concurrent
+folder cycles, reused editor drafts, mutable current-album associations and
+existing-parent-tab authorization. Focused regressions cover each finding.
+A second security review accepted the stamp/circuit and current-album fixes;
+real browser acceptance additionally caught the need to redirect static routes
+after circuit revocation and input fields whose disabled buttons only updated
+on blur. SessionGuard and immediate input binding address those issues.
+
+## Automated evidence
+
+Stable Linux .NET 10 Release: **306 passed, 7 pre-existing skips, 0 failed**.
+The suite includes six disposable PostgreSQL tests: double voucher redemption,
+concurrent purchases, duplicate confirmation, ordered membership rows, parent
+account deletion, and concurrent folder moves. Every test database has a unique
+`boxie_parity_test_` prefix and is deleted after use. No production DB is used for
+these concurrency tests.
+
+The seven pre-existing skips cover two fake-MP3 analysis cases, two structural
+import-processor placeholders, two upstream cancellation cases and an obsolete
+primary-constructor assertion. They remain explicit gaps, not successful tests.
+The legacy Explicit live-cloud fixture is excluded; bounded live acceptance uses
+`tools/ParityCloudProbe` instead, without logging credentials or blanket mutation
+tests.
+
+Coverage is measured with the Microsoft Code Coverage collector and
+`BoxieHub.Tests/coverage.runsettings`. New core service line coverage in the
+pre-final-guard run: AlbumService 98.1%, AlbumUploadService 96.8%,
+AlbumUploadProcessor 83.2%, FolderAlbumImportService 92.5%, FamilyService 97.3%.
+The whole application is about 33% instrumented line coverage; browser execution
+is separate and not included in that figure. This release does **not** claim
+100% code coverage. Coverage and TRX artifacts are retained on Tower.
+
+Tests cover isolation, nesting/cycles, revisions, cover replacement/deletion,
+ordering, capacity, changed confirmations, cancellation during staging, staging
+restart, uncertain PATCH, transcoding errors/timeouts, removed assignments,
+private history, current-album accuracy, cookie renewal, circuit revocation,
+listener files and UI confirmation. HTTP contract tests exercise real client
+serialization and mocked upstream responses without mocking the cloud client.
+
+GitHub CI runs the regression suite with PostgreSQL, collects coverage, checks
+migration/model consistency, builds a fresh schema, publishes, and runs the
+synthetic-account desktop/mobile browser harness. The live upload probe is
+opt-in and is never executed by CI.
+
+## Migration and browser acceptance
+
+Fresh PostgreSQL migration passed. Migration of a restored production copy passed
+and preserved its one user; production was not restored or replaced for testing.
+EF reports no pending model changes. An isolated migration downgrade to TowerNet10Hosting followed by reapplication
+also passed. Final desktop/mobile results are recorded below after completion.
+
+## Deployment and bounded cloud acceptance
+
+Pending final release gates. Only the single three-second append to the Creative
+Tonie with the smallest used duration is authorized. Fresh inventory selected
+Eli-Tonie (224 seconds, one chapter), ahead of 1,801 and 3,001 seconds on the other
+two Tonies. All three were idle. The probe checks every existing chapter against
+the persisted before-snapshot and refuses to repeat its dated acceptance marker.
+Physical Toniebox playback requires the household's check after cloud completion.
+
+## Operational limits
+
+The worker, hierarchy gates, mutation gates and immediate circuit revocation
+assume one application instance, matching Tower's deployment. A horizontally
+scaled deployment would require distributed coordination. Email delivery and
+password-recovery delivery remain unconfigured. Simultaneous aggregation across
+multiple cloud credentials is not part of this parity scope; the selected
+default account remains the ordinary sync source.

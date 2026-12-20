@@ -17,7 +17,8 @@
 
 <PageTitle>Import from YouTube - BoxieHub</PageTitle>
 
-<div class="container mt-4">
+<div class="workflow-page">
+    <BoxieHub.Components.Shared.LibraryWorkflowNav />
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="/library">Library</a></li>
@@ -28,7 +29,7 @@
     <!-- Playlist Import Tip -->
     <div class="alert alert-info alert-dismissible fade show mb-4">
         <i class="bi bi-lightbulb"></i>
-        <strong>Tip:</strong> Want to import multiple videos at once? 
+        <strong>Tip:</strong> Want to import multiple videos at once?
         <a href="/library/import/youtube/playlist" class="alert-link">
             <i class="bi bi-collection-play"></i> Import from Playlist
         </a>
@@ -46,8 +47,8 @@
                 <div class="card-body">
                     <div class="mb-3">
                         <label class="form-label">YouTube URL *</label>
-                        <input type="text" 
-                               class="form-control @(validationError != null ? "is-invalid" : "")" 
+                        <input type="text"
+                               class="form-control @(validationError != null ? "is-invalid" : "")"
                                @bind="youtubeUrl"
                                @oninput="OnUrlChanged"
                                placeholder="https://www.youtube.com/watch?v=..."
@@ -76,8 +77,8 @@
                         <div class="card mb-3 border-primary">
                             <div class="row g-0">
                                 <div class="col-md-4">
-                                    <img src="@videoInfo.ThumbnailUrl" 
-                                         class="img-fluid rounded-start" 
+                                    <img src="@videoInfo.ThumbnailUrl"
+                                         class="img-fluid rounded-start"
                                          alt="Video thumbnail"
                                          style="max-height: 200px; object-fit: cover; width: 100%;">
                                 </div>
@@ -101,8 +102,8 @@
                         <!-- Editable Fields -->
                         <div class="mb-3">
                             <label class="form-label">Title (editable)</label>
-                            <input type="text" 
-                                   class="form-control" 
+                            <input type="text"
+                                   class="form-control"
                                    @bind="customTitle"
                                    maxlength="200"
                                    disabled="@isProcessing" />
@@ -125,15 +126,15 @@
 
                         <div class="mb-3">
                             <label class="form-label">Description (optional)</label>
-                            <textarea class="form-control" 
-                                      rows="3" 
+                            <textarea class="form-control"
+                                      rows="3"
                                       @bind="customDescription"
                                       maxlength="1000"
                                       disabled="@isProcessing"></textarea>
                         </div>
 
-                        <button class="btn btn-primary btn-lg" 
-                                @onclick="StartImport" 
+                        <button class="btn btn-primary btn-lg"
+                                @onclick="StartImport"
                                 disabled="@(isProcessing || string.IsNullOrEmpty(selectedCategory))">
                             @if (isProcessing)
                             {
@@ -146,7 +147,7 @@
                                 <span>Import to Library</span>
                             }
                         </button>
-                        
+
                         @if (string.IsNullOrEmpty(selectedCategory) && !isProcessing)
                         {
                             <div class="text-muted small mt-2">
@@ -171,7 +172,7 @@
                                     <div class="flex-grow-1">
                                         <h6 class="mb-1">@job.SourceTitle</h6>
                                         <small class="text-muted">
-                                            @job.Created.ToString("MMM dd, yyyy h:mm tt") · 
+                                            @job.Created.ToString("MMM dd, yyyy h:mm tt") Â·
                                             <span class="badge @GetStatusBadgeClass(job.StatusEnum)">
                                                 @job.Status
                                             </span>
@@ -187,7 +188,7 @@
                                 @if (job.StatusEnum is ImportJobStatus.Downloading or ImportJobStatus.Processing or ImportJobStatus.Saving)
                                 {
                                     <div class="progress mt-2" style="height: 20px;">
-                                        <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                        <div class="progress-bar progress-bar-striped progress-bar-animated"
                                              style="width: @(job.ProgressPercentage)%">
                                             @job.ProgressPercentage%
                                         </div>
@@ -219,9 +220,9 @@
                         <li>Click "Import to Library"</li>
                         <li>Audio will be extracted and saved</li>
                     </ol>
-                    
+
                     <hr />
-                    
+
                     <h6><i class="bi bi-check-circle"></i> Supported</h6>
                     <ul class="small mb-0">
                         <li>Any public YouTube video</li>
@@ -229,9 +230,9 @@
                         <li>High-quality audio (M4A)</li>
                         <li>Automatic metadata</li>
                     </ul>
-                    
+
                     <hr />
-                    
+
                     <h6><i class="bi bi-x-circle"></i> Not Supported</h6>
                     <ul class="small mb-0">
                         <li>Private videos</li>
@@ -241,10 +242,10 @@
                     </ul>
 
                     <hr />
-                    
+
                     <div class="alert alert-warning small mb-0">
                         <i class="bi bi-exclamation-triangle"></i>
-                        <strong>Legal Notice:</strong> This feature is for personal use only. 
+                        <strong>Legal Notice:</strong> This feature is for personal use only.
                         Respect copyright and YouTube's Terms of Service.
                     </div>
                 </div>
@@ -277,7 +278,7 @@ private System.Threading.Timer? pollTimer;
         youtubeUrl = e.Value?.ToString() ?? string.Empty;
         validationError = null;
         videoInfo = null;
-        
+
         // Debounce preview loading (wait 500ms after user stops typing)
         debounceTimer?.Dispose();
         debounceTimer = new System.Threading.Timer(async _ =>
@@ -297,14 +298,14 @@ private System.Threading.Timer? pollTimer;
             videoInfo = null;
             return;
         }
-        
+
         isLoadingPreview = true;
         validationError = null;
-        
+
         try
         {
             videoInfo = await YouTubeService.GetVideoInfoAsync(youtubeUrl);
-            
+
             if (!videoInfo.IsValid)
             {
                 validationError = videoInfo.ErrorMessage;
@@ -340,7 +341,7 @@ private System.Threading.Timer? pollTimer;
         }
 
         isProcessing = true;
-        
+
         try
         {
             var authState = await AuthStateProvider.GetAuthenticationStateAsync();
@@ -372,7 +373,7 @@ private System.Threading.Timer? pollTimer;
 
             // Add to recent jobs list
             recentJobs.Insert(0, job);
-            
+
             // Restart polling since we have a new active job
             StartPolling();
 
@@ -388,7 +389,7 @@ private System.Threading.Timer? pollTimer;
         {
             Logger.LogError(ex, "Failed to start YouTube import");
             validationError = ex.Message;
-            
+
             // Show error toast
             ToastService.ShowError(
                 $"Failed to start import: {ex.Message}",
@@ -410,15 +411,15 @@ private System.Threading.Timer? pollTimer;
             if (!string.IsNullOrEmpty(userId))
             {
                 recentJobs = await ImportJobService.GetUserJobsAsync(userId, take: 10);
-                
+
                 // Stop polling if there are no active jobs
-                var hasActiveJobs = recentJobs.Any(j => 
-                    j.StatusEnum is ImportJobStatus.Pending 
-                    or ImportJobStatus.Validating 
-                    or ImportJobStatus.Downloading 
-                    or ImportJobStatus.Processing 
+                var hasActiveJobs = recentJobs.Any(j =>
+                    j.StatusEnum is ImportJobStatus.Pending
+                    or ImportJobStatus.Validating
+                    or ImportJobStatus.Downloading
+                    or ImportJobStatus.Processing
                     or ImportJobStatus.Saving);
-                
+
                 if (!hasActiveJobs && pollTimer != null)
                 {
                     pollTimer.Dispose();
@@ -438,7 +439,7 @@ private System.Threading.Timer? pollTimer;
         // Only start if not already polling
         if (pollTimer != null)
             return;
-        
+
         // Poll for job updates every 2 seconds (only when there are active jobs)
         pollTimer = new System.Threading.Timer(async _ =>
         {
@@ -448,7 +449,7 @@ private System.Threading.Timer? pollTimer;
                 StateHasChanged();
             });
         }, null, TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(2));
-        
+
         Logger.LogInformation("Started polling for job updates");
     }
 

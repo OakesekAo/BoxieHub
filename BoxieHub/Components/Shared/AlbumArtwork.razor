@@ -1,0 +1,14 @@
+@if (!string.IsNullOrEmpty(Url))
+{
+    <img class="album-artwork" src="@Url" alt="@Title" loading="lazy" />
+}
+else
+{
+    <div class="album-artwork artwork-placeholder" aria-label="@Title"><i class="bi @(Folder ? "bi-folder2-open" : "bi-disc")" aria-hidden="true"></i></div>
+}
+
+@code {
+    [Parameter] public string? Url { get; set; }
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public bool Folder { get; set; }
+}

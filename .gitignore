@@ -373,3 +373,5 @@ services/tonie-adapter/.env.local
 
 # Python adapter - removed from project
 services/tonie-adapter/
+__pycache__/
+browser-artifacts/

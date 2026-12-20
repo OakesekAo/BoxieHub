@@ -13,6 +13,23 @@ namespace BoxieHub.Services.BoxieCloud;
 /// </summary>
 public class BoxieCloudClient : IBoxieCloudClient
 {
+    public async Task<string> StageAudioAsync(string username, string password, Stream audioStream, CancellationToken ct = default)
+    {
+        var token = await GetUploadTokenAsync(username, password, ct);
+        var fields = new Dictionary<string, string>
+        {
+            ["key"] = token.Request.Fields.Key,
+            ["x-amz-algorithm"] = token.Request.Fields.AmazonAlgorithm,
+            ["x-amz-credential"] = token.Request.Fields.AmazonCredential,
+            ["x-amz-date"] = token.Request.Fields.AmazonDate,
+            ["policy"] = token.Request.Fields.Policy,
+            ["x-amz-signature"] = token.Request.Fields.AmazonSignature
+        };
+        if (!string.IsNullOrEmpty(token.Request.Fields.AmazonSecurityToken))
+            fields["x-amz-security-token"] = token.Request.Fields.AmazonSecurityToken;
+        await _s3Storage.UploadFileAsync(token.Request.Url, fields, token.FileId, audioStream, ct);
+        return token.FileId;
+    }
     private readonly HttpClient _httpClient;
     private readonly IBoxieAuthService _authService;
     private readonly IS3StorageService _s3Storage;
@@ -239,7 +256,7 @@ public class BoxieCloudClient : IBoxieCloudClient
             throw new ArgumentException("Tonie ID is required", nameof(tonieId));
         if (string.IsNullOrEmpty(name))
             throw new ArgumentException("Name is required", nameof(name));
-        if (chapters == null || chapters.Count == 0)
+        if (chapters == null)
             throw new ArgumentException("Chapters are required", nameof(chapters));
         
         try

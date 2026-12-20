@@ -1,0 +1,68 @@
+@page "/family/{Id:int}"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = FamilyAuthorization.ListeningPolicy)]
+@inherits BoxieHub.Components.Shared.FamilyPageBase
+@using BoxieHub.Services.Albums
+@using BoxieHub.Services.Family
+@using BoxieHub.Components.Shared
+@inject IFamilyService Family
+@inject IAlbumService Albums
+
+<PageTitle>@(profile?.Name ?? "Family") - BoxieHub</PageTitle>
+<div class="workflow-page">
+    <p><a href="@(ListeningProfileId.HasValue ? "/Account/Login?ReturnUrl=%2Ffamily" : "/family")">@(ListeningProfileId.HasValue ? "Parent sign in" : "← Switch listener")</a></p>
+    <WorkflowFeedback Error="@Error" Notice="@Notice" Loading="@Loading" />
+    @if (profile != null && !Loading)
+    {
+        <header class="workflow-heading"><div><p class="eyebrow">@profile.Avatar @profile.Name's listening space</p><h1>What shall we listen to?</h1><p>@profile.Tonies.Count assigned Tonies @if (shop) { <span>· <strong>@profile.Credits credits</strong></span> }</p></div></header>
+        @if (profile.Tonies.Count > 0)
+        {
+            <details class="workflow-panel mb-4"><summary>Your Tonies</summary><div class="workflow-actions mt-3">@foreach (var assignment in profile.Tonies) { <a class="btn btn-outline-primary" href="/family/@Id/tonies/@assignment.Character.Household?.ExternalId/@assignment.Character.ExternalCharacterId">@assignment.Character.Name</a> }</div></details>
+        }
+        @if (profile.Tonies.Count == 0) { <div class="alert alert-info">Ask a parent to <a href="/family/manage">assign a Tonie</a> before uploading.</div> }
+        @if (shop)
+        {
+            <section class="workflow-panel mb-4"><h2>Got a voucher?</h2><div class="workflow-actions"><label class="visually-hidden" for="voucher-code">Voucher code</label><input id="voucher-code" class="form-control" placeholder="Enter your voucher code" maxlength="32" @bind="voucher" @bind:event="oninput" /><button class="btn btn-outline-primary" disabled="@(Busy || string.IsNullOrWhiteSpace(voucher))" @onclick="Redeem">Redeem</button></div></section>
+        }
+        <div class="workflow-toolbar"><label class="visually-hidden" for="family-album-search">Find albums</label><input id="family-album-search" class="form-control" placeholder="Find an adventure…" @bind="search" @bind:event="oninput" /></div>
+        <div class="artwork-grid">
+            @foreach (var album in all.Where(a => a.Tracks.Count > 0 && a.Title.Contains(search, StringComparison.OrdinalIgnoreCase)))
+            {
+                var locked = shop && album.CreditPrice > 0 && !unlocked.Contains(album.Id);
+                <article class="artwork-card"><AlbumArtwork Url="@covers.GetValueOrDefault(album.Id)" Title="@album.Title" /><h2>@album.Title</h2><p>@album.Tracks.Count tracks · @Math.Ceiling(album.Tracks.Sum(t => t.MediaLibraryItem.DurationSeconds) / 60) min</p>
+                    @if (locked) { <button class="btn btn-primary w-100" disabled="@(Busy || profile.Credits < album.CreditPrice)" @onclick="() => Purchase(album.Id)">Unlock · @album.CreditPrice credits</button> }
+                    else if (profile.Tonies.Count > 0) { <a class="btn btn-primary w-100" href="/albums/@album.Id/upload?profile=@Id">Choose a Tonie</a> }
+                    else { <p>Ready when you have a Tonie.</p> }
+                </article>
+            }
+        </div>
+        @if (all.All(a => a.Tracks.Count == 0)) { <div class="workflow-empty"><h2>Adventures are on their way</h2><p>A parent can add tracks and create albums for everyone to enjoy.</p></div> }
+        @if (shop && ledger.Count > 0)
+        {
+            <details class="workflow-panel mt-4"><summary>Your credits</summary><ul class="credit-ledger">@foreach (var entry in ledger) { <li><span>@entry.Reason<small>@entry.Created.ToLocalTime().ToString("MMM d")</small></span><strong>@(entry.Amount >= 0 ? "+" : "")@entry.Amount</strong><span>@entry.Balance left</span></li> }</ul></details>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private FamilyProfile? profile;
+    private bool shop;
+    private List<Album> all = [];
+    private HashSet<int> unlocked = [];
+    private List<CreditEntry> ledger = [];
+    private Dictionary<int, string?> covers = [];
+    private string search = "", voucher = "";
+    protected override async Task LoadAsync()
+    {
+        RequireListeningProfile(Id);
+        profile = (await Family.GetProfilesAsync(UserId)).Find(p => p.Id == Id) ?? throw new InvalidOperationException("Profile not found.");
+        all = await Albums.GetAlbumsAsync(UserId, true);
+        shop = await Family.IsShopEnabledAsync(UserId);
+        unlocked = await Family.GetUnlockedAlbumsAsync(UserId, Id);
+        ledger = await Family.GetLedgerAsync(UserId, Id);
+        foreach (var album in all) covers[album.Id] = await Albums.GetCoverUrlAsync(UserId, album.Id);
+    }
+    private Task Redeem() => RunAsync(async () => { RequireListeningProfile(Id); await Family.RedeemVoucherAsync(UserId, Id, voucher); voucher = ""; await LoadAsync(); Notice = "Voucher redeemed. Pick your next adventure!"; });
+    private Task Purchase(int albumId) => RunAsync(async () => { RequireListeningProfile(Id); await Family.PurchaseAlbumAsync(UserId, Id, albumId); await LoadAsync(); Notice = "Album unlocked. It's yours to listen to again and again."; });
+}

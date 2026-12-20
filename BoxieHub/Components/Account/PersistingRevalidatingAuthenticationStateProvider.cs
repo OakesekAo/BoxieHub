@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Components.Server;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using BoxieHub.Services.Family;
 
 namespace BoxieHub.Components.Account
 {
@@ -19,6 +20,7 @@ namespace BoxieHub.Components.Account
         private readonly IServiceScopeFactory scopeFactory;
         private readonly PersistentComponentState state;
         private readonly IdentityOptions options;
+        private readonly FamilySessionRevocation revocation;
 
         private readonly PersistingComponentStateSubscription subscription;
 
@@ -28,12 +30,15 @@ namespace BoxieHub.Components.Account
             ILoggerFactory loggerFactory,
             IServiceScopeFactory serviceScopeFactory,
             PersistentComponentState persistentComponentState,
-            IOptions<IdentityOptions> optionsAccessor)
+            IOptions<IdentityOptions> optionsAccessor,
+            FamilySessionRevocation revocation)
             : base(loggerFactory)
         {
             scopeFactory = serviceScopeFactory;
             state = persistentComponentState;
             options = optionsAccessor.Value;
+            this.revocation = revocation;
+            revocation.Revoked += OnRevoked;
 
             AuthenticationStateChanged += OnAuthenticationStateChanged;
             subscription = state.RegisterOnPersisting(OnPersistingAsync, RenderMode.InteractiveWebAssembly);
@@ -74,6 +79,13 @@ namespace BoxieHub.Components.Account
             authenticationStateTask = task;
         }
 
+        private void OnRevoked(string userId, string? stamp)
+        {
+            if (authenticationStateTask?.IsCompletedSuccessfully == true &&
+                FamilySessionRevocation.Matches(authenticationStateTask.Result.User, userId, stamp, options))
+                SetAuthenticationState(Task.FromResult(new AuthenticationState(new ClaimsPrincipal(new ClaimsIdentity()))));
+        }
+
         private async Task OnPersistingAsync()
         {
             if (authenticationStateTask is null)
@@ -108,6 +120,7 @@ namespace BoxieHub.Components.Account
         {
             subscription.Dispose();
             AuthenticationStateChanged -= OnAuthenticationStateChanged;
+            revocation.Revoked -= OnRevoked;
             base.Dispose(disposing);
         }
     }

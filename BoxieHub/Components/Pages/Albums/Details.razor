@@ -1,0 +1,51 @@
+@page "/albums/{Id:int}"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inherits BoxieHub.Components.Shared.FamilyPageBase
+@using BoxieHub.Services.Albums
+@using BoxieHub.Components.Shared
+@inject IAlbumService Albums
+
+<PageTitle>@(album?.Title ?? "Album") - BoxieHub</PageTitle>
+<div class="workflow-page">
+    <p><a href="/albums">← Albums</a></p>
+    <WorkflowFeedback Error="@Error" Loading="@Loading" />
+    @if (album != null && !Loading)
+    {
+        <header class="album-detail-heading">
+            <AlbumArtwork Url="@cover" Title="@album.Title" />
+            <div><p class="eyebrow">An album for your Tonies</p><h1>@album.Title</h1><p>@album.Description</p>
+                <p>@album.Tracks.Count tracks · @Math.Ceiling(album.Tracks.Sum(t => t.MediaLibraryItem.DurationSeconds) / 60) minutes</p>
+                <div class="workflow-actions">
+                    @if (album.Tracks.Count > 0) { <a class="btn btn-primary btn-lg" href="/albums/@Id/upload">Choose a Tonie</a> }
+                    <a class="btn btn-outline-primary" href="/albums/@Id/edit">Edit album</a>
+                    @if (children.Count > 0) { <a class="btn btn-outline-primary" href="/albums?folder=@Id">Browse nested albums</a> }
+                </div>
+            </div>
+        </header>
+        @if (album.Hidden) { <p class="alert alert-info">Hidden from family browsing. Tracks stay in your library.</p> }
+        <h2>In this album</h2>
+        @if (album.Tracks.Count == 0) { <p class="workflow-empty">Add tracks using Edit album, or browse the albums inside this folder.</p> }
+        <ol class="track-list">
+            @foreach (var track in album.Tracks.OrderBy(t => t.Position))
+            {
+                <li><div><a href="/library/@track.MediaLibraryItemId">@track.MediaLibraryItem.Title</a><small>@track.MediaLibraryItem.FormattedDuration</small></div>
+                    <audio controls preload="none" src="/uploads/@track.MediaLibraryItem.FileUploadId" aria-label="Preview @track.MediaLibraryItem.Title"></audio>
+                </li>
+            }
+        </ol>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private Album? album;
+    private string? cover;
+    private List<Album> children = [];
+    protected override async Task LoadAsync()
+    {
+        album = await Albums.GetAlbumAsync(UserId, Id);
+        cover = await Albums.GetCoverUrlAsync(UserId, Id);
+        children = (await Albums.GetAlbumsAsync(UserId)).Where(a => a.ParentId == Id).ToList();
+    }
+}

@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.HttpOverrides;
+using BoxieHub.Services.Family;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -43,6 +44,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 
 // Register BoxieCloud services (C# Tonie Cloud implementation)
 builder.Services.AddBoxieCloudServices(builder.Configuration);
+builder.Services.AddScoped<BoxieHub.Services.Albums.IAlbumService, BoxieHub.Services.Albums.AlbumService>();
+builder.Services.AddScoped<BoxieHub.Services.Albums.IAlbumUploadService, BoxieHub.Services.Albums.AlbumUploadService>();
+builder.Services.AddScoped<BoxieHub.Services.Family.IFamilyService, BoxieHub.Services.Family.FamilyService>();
+builder.Services.AddHostedService<BoxieHub.Services.Albums.AlbumUploadProcessor>();
+builder.Services.AddScoped<BoxieHub.Services.Albums.IFolderAlbumImportService, BoxieHub.Services.Albums.FolderAlbumImportService>();
 
 builder.Services.AddOutputCache();
 
@@ -63,6 +69,7 @@ builder.Services.AddIdentityCore<ApplicationUser>(options => options.SignIn.Requ
     .AddClaimsPrincipalFactory<CustomUserClaimsPrincipalFactory>()
     .AddSignInManager()
     .AddDefaultTokenProviders();
+builder.Services.AddFamilyAuthorization();
 
 builder.Services.AddSingleton<IEmailSender<ApplicationUser>, IdentityNoOpEmailSender>();
 
@@ -93,6 +100,15 @@ app.UseHttpsRedirection();
 
 app.UseStaticFiles();
 app.UseAuthentication();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path == "/" && context.User.FindFirst(FamilyAuthorization.ProfileClaim)?.Value is string profile)
+    {
+        context.Response.Redirect($"/family/{Uri.EscapeDataString(profile)}");
+        return;
+    }
+    await next(context);
+});
 app.UseAuthorization();
 app.UseAntiforgery();
 
@@ -108,6 +124,7 @@ app.MapRazorComponents<App>()
 
 // Add additional endpoints required by the Identity /Account Razor components.
 app.MapAdditionalIdentityEndpoints();
+app.MapFamilyEndpoints();
 
 app.MapControllers().RequireAuthorization();
 app.MapGet("/healthz", async (IDbContextFactory<ApplicationDbContext> factory) =>

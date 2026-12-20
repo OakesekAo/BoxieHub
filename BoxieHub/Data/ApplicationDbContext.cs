@@ -26,10 +26,38 @@ namespace BoxieHub.Data
     public DbSet<SavedPodcast> SavedPodcasts { get; set; }
     public DbSet<PodcastSubscription> PodcastSubscriptions { get; set; }
     public DbSet<PodcastEpisodeCache> PodcastEpisodeCache { get; set; }
+    public DbSet<Album> Albums { get; set; }
+    public DbSet<AlbumTrack> AlbumTracks { get; set; }
+    public DbSet<AlbumUpload> AlbumUploads { get; set; }
+    public DbSet<FamilyProfile> FamilyProfiles { get; set; }
+    public DbSet<ProfileTonie> ProfileTonies { get; set; }
+    public DbSet<FamilySettings> FamilySettings { get; set; }
+    public DbSet<CreditEntry> CreditEntries { get; set; }
+    public DbSet<FamilyVoucher> FamilyVouchers { get; set; }
+    public DbSet<AlbumUnlock> AlbumUnlocks { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
         {
             base.OnModelCreating(builder);
+            builder.Entity<Album>().Property(a => a.Revision).IsConcurrencyToken();
+            builder.Entity<Album>().HasOne(a => a.Parent).WithMany().HasForeignKey(a => a.ParentId).OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<Album>().HasOne(a => a.Cover).WithMany().HasForeignKey(a => a.CoverId).OnDelete(DeleteBehavior.SetNull);
+            builder.Entity<Album>().HasIndex(a => new { a.UserId, a.ParentId });
+            builder.Entity<AlbumTrack>().HasIndex(t => new { t.AlbumId, t.MediaLibraryItemId }).IsUnique();
+            builder.Entity<AlbumTrack>().HasOne(t => t.MediaLibraryItem).WithMany().OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<AlbumUpload>().Property(j => j.Revision).IsConcurrencyToken();
+            builder.Entity<AlbumUpload>().HasIndex(j => new { j.UserId, j.RequestId }).IsUnique();
+            builder.Entity<AlbumUpload>().HasIndex(j => j.Status);
+            builder.Entity<AlbumUpload>().HasOne(j => j.Album).WithMany().OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<AlbumUpload>().HasOne(j => j.FamilyProfile).WithMany().OnDelete(DeleteBehavior.Restrict);
+            builder.Entity<FamilyProfile>().Property(p => p.Revision).IsConcurrencyToken();
+            builder.Entity<FamilySettings>().HasOne(s => s.User).WithOne()
+                .HasForeignKey<FamilySettings>(s => s.UserId).OnDelete(DeleteBehavior.Cascade);
+            builder.Entity<ProfileTonie>().HasIndex(p => new { p.FamilyProfileId, p.CharacterId }).IsUnique();
+            builder.Entity<FamilyVoucher>().Property(v => v.Revision).IsConcurrencyToken();
+            builder.Entity<FamilyVoucher>().HasIndex(v => v.Code).IsUnique();
+            builder.Entity<AlbumUnlock>().HasIndex(u => new { u.FamilyProfileId, u.AlbumId }).IsUnique();
+            builder.Entity<CreditEntry>().HasIndex(e => new { e.FamilyProfileId, e.Created });
             
             // TonieCredential indexes
             builder.Entity<TonieCredential>()

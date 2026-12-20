@@ -24,7 +24,7 @@
 
 <PageTitle>Upload Audio - BoxieHub</PageTitle>
 
-<div class="container mt-4">
+<div class="workflow-page">
     @if (isLoading)
     {
         <div class="text-center py-5">
@@ -116,7 +116,7 @@
                                                 <p class="mb-0">
                                                     <small>
                                                         <i class="bi bi-clock"></i> @selectedLibraryItem.FormattedDuration
-                                                        · <i class="bi bi-hdd"></i> @selectedLibraryItem.FormattedFileSize
+                                                        Â· <i class="bi bi-hdd"></i> @selectedLibraryItem.FormattedFileSize
                                                     </small>
                                                 </p>
                                             </div>
@@ -397,7 +397,7 @@
         }
         catch (Exception ex)
         {
-            errorMessage = $"Failed to load Tonie details: {ex.Message}";
+            errorMessage = "Could not load this Tonie. Return to My Tonies and refresh before trying again.";
             Logger.LogError(ex, "Error loading Tonie details for {TonieId}", TonieId);
         }
         finally
@@ -626,11 +626,11 @@
         catch (Exception ex)
         {
             Logger.LogError(ex, "Error starting upload");
-            validationError = ex.Message;
+            validationError = "Could not start this upload. Check your connection and try again.";
             
             // Show error toast
             ToastService.ShowError(
-                $"Failed to start upload: {ex.Message}",
+                "Could not start this upload. Please try again.",
                 "Upload Failed");
         }
         finally

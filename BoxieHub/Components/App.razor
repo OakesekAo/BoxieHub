@@ -17,6 +17,7 @@
     <!-- Custom CSS-->
     <link rel="stylesheet" href="css/app.css" />
     <link rel="stylesheet" href="css/themes.css" />
+    <link rel="stylesheet" href="css/workflows.css" />
     <link rel="stylesheet" href="BoxieHub.styles.css" />
 
     <!-- Favicon -->
@@ -26,11 +27,13 @@
 
 <body data-cf-theme="code magic">
     <Routes />
+    <BoxieHub.Components.Shared.SessionGuard />
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/js/bootstrap.bundle.min.js" integrity="sha384-k6d4wzSIapyDyv1kpU366/PK5hCdSbCRGRCMv+eplOQJWyd1fbcAu9OCUj5zNLiq" crossorigin="anonymous"></script>
     <script>
         window.setTheme = (theme) => {
             document.querySelector('[data-cf-theme]').setAttribute('data-cf-theme', theme);
         }
+        window.boxieFolderPaths = (id) => Array.from(document.getElementById(id).files).map(file => file.webkitRelativePath || file.name);
 
         // Get audio file duration in seconds
         window.getAudioDuration = function(fileBytes, contentType) {

@@ -1,0 +1,55 @@
+@page "/albums/import"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inherits BoxieHub.Components.Shared.FamilyPageBase
+@implements IDisposable
+@using BoxieHub.Services.Albums
+@using BoxieHub.Components.Shared
+@inject IFolderAlbumImportService Importer
+@inject IJSRuntime JS
+
+<PageTitle>Import album folder - BoxieHub</PageTitle>
+<div class="workflow-page narrow-workflow">
+    <p><a href="/library/add">← Add audio</a></p>
+    <header class="workflow-heading"><div><p class="eyebrow">From your device to their next adventure</p><h1>Bring your album folders</h1><p>Keep nested folders, cover pictures, and track order together.</p></div></header>
+    <WorkflowFeedback Error="@Error" Notice="@Notice" />
+    <section class="workflow-panel">
+        <label for="folder-files" class="form-label">Choose a folder on your device</label><InputFile id="folder-files" OnChange="SelectFiles" multiple webkitdirectory disabled="@(Busy || result != null)" />
+        <p class="small text-muted mt-3">Up to 500 files and 500 MB total. Tracks are ordered by filename; use 01, 02, 03 to keep a story in order. Supports MP3, M4A, OGG, WAV, FLAC, and AAC.</p>
+        <p class="small text-muted">A cover, front, or folder picture becomes the cover. Nested albums inherit a parent cover when they have none. A .hidden file hides its folder and descendants from family browsing. Your original files stay on your device.</p>
+        @if (files.Count > 0 && result == null)
+        {
+            <p><strong>@files.Count files</strong> selected · @(files.Sum(f => f.Size) / 1024 / 1024) MB</p>
+            <button class="btn btn-primary" disabled="@Busy" @onclick="Start">@(Busy ? "Importing…" : "Import folder")</button>
+        }
+        @if (Busy && status != null) { <p class="mt-3" role="status">@status</p> }
+        @if (result != null)
+        {
+            <p role="status">Imported @result.Tracks tracks into @result.Albums album folders.</p>
+            @if (result.Warnings.Count > 0) { <div class="alert alert-warning"><p>Some files need attention. Successfully imported tracks are ready to use.</p><ul>@foreach (var warning in result.Warnings) { <li>@warning</li> }</ul></div> }
+            <a class="btn btn-primary" href="/albums/@result.RootAlbumId">Open imported albums</a>
+        }
+    </section>
+</div>
+
+@code {
+    private List<FolderImportFile> files = [];
+    private FolderImportResult? result;
+    private string? status;
+    private readonly CancellationTokenSource stop = new();
+    protected override Task LoadAsync() => Task.CompletedTask;
+    private Task SelectFiles(InputFileChangeEventArgs e) => RunAsync(async () =>
+    {
+        var selected = e.GetMultipleFiles(500);
+        var paths = await JS.InvokeAsync<string[]>("boxieFolderPaths", "folder-files");
+        if (paths.Length != selected.Count) throw new InvalidOperationException("Your browser could not read the folder. Try Edge or Chrome.");
+        files = selected.Select((file, i) => new FolderImportFile(FolderAlbumImportService.ValidatePath(paths[i]), file.Size,
+            ct => Task.FromResult<Stream>(file.OpenReadStream(200L * 1024 * 1024, ct)))).ToList();
+    });
+    private Task Start() => RunAsync(async () =>
+    {
+        try { result = await Importer.ImportAsync(UserId, files, message => InvokeAsync(() => { status = message; StateHasChanged(); }), stop.Token); }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
+    });
+    public void Dispose() { stop.Cancel(); stop.Dispose(); }
+}

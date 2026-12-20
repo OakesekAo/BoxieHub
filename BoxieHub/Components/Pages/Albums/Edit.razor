@@ -1,0 +1,112 @@
+@page "/albums/new"
+@page "/albums/{Id:int}/edit"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inherits BoxieHub.Components.Shared.FamilyPageBase
+@using BoxieHub.Services
+@using BoxieHub.Services.Albums
+@using BoxieHub.Components.Shared
+@inject IAlbumService Albums
+@inject IMediaLibraryService Library
+@inject NavigationManager Navigation
+
+<PageTitle>@(Id.HasValue ? "Edit album" : "Create album") - BoxieHub</PageTitle>
+<div class="workflow-page">
+    <p><a href="/albums">← Albums</a></p>
+    <header class="workflow-heading"><div><p class="eyebrow">Make it yours</p><h1>@(Id.HasValue ? "Edit album" : "Create an album")</h1><p>Pick your tracks, put them in order, and add a cover.</p></div></header>
+    <WorkflowFeedback Error="@Error" Notice="@Notice" Loading="@Loading" />
+    @if (!Loading)
+    {
+        <div class="workflow-columns">
+            <section class="workflow-panel">
+                <label for="album-title" class="form-label">Album name</label><input id="album-title" class="form-control mb-3" maxlength="200" @bind="title" />
+                <label for="album-description" class="form-label">A little about this album</label><textarea id="album-description" class="form-control mb-3" maxlength="1000" @bind="description"></textarea>
+                <label for="album-parent" class="form-label">Inside folder</label><select id="album-parent" class="form-select mb-3" @bind="parentId"><option value="">Top level</option>@foreach (var a in all.Where(a => a.Id != Id)) { <option value="@a.Id">@a.Title</option> }</select>
+                <label class="form-check mb-3"><input class="form-check-input" type="checkbox" @bind="hidden" /> Hide from family browsing</label>
+                <label for="album-price" class="form-label">Family shop price (credits)</label><input id="album-price" type="number" min="0" max="100000" class="form-control mb-3" @bind="price" />
+                <p class="small text-muted">Only used when you turn on the optional family shop. Zero means free.</p>
+                <label for="album-cover" class="form-label">Cover picture</label><InputFile id="album-cover" OnChange="PickCover" accept="image/png,image/jpeg,image/gif,image/webp" />
+                <p class="small text-muted">PNG, JPEG, GIF or WebP, up to 5 MB. Without a cover, the album uses its parent folder's picture.</p>
+                @if (cover != null) { <div class="cover-editor"><AlbumArtwork Url="@cover" Title="@title" /></div><label class="form-check"><input class="form-check-input" type="checkbox" @bind="removeCover" /> Use inherited cover instead</label> }
+                @if (coverBytes != null) { <p role="status">New cover selected.</p> }
+            </section>
+            <section class="workflow-panel">
+                <h2>Track order <span class="text-muted">(@selected.Count)</span></h2>
+                <ol class="track-list">
+                    @foreach (var itemId in selected.ToArray())
+                    {
+                        var item = tracks.Find(t => t.Id == itemId);
+                        <li><div>@item?.Title<small>@item?.FormattedDuration</small></div>
+                            <div class="workflow-actions"><button class="btn btn-outline-secondary btn-sm" aria-label="Move @item?.Title up" disabled="@(selected.IndexOf(itemId) == 0 || Busy)" @onclick="() => Move(itemId, -1)">↑</button><button class="btn btn-outline-secondary btn-sm" aria-label="Move @item?.Title down" disabled="@(selected.IndexOf(itemId) == selected.Count - 1 || Busy)" @onclick="() => Move(itemId, 1)">↓</button><button class="btn btn-outline-danger btn-sm" aria-label="Remove @item?.Title" @onclick="() => selected.Remove(itemId)">×</button></div>
+                        </li>
+                    }
+                </ol>
+                <h3>Add from your library</h3>
+                <label class="visually-hidden" for="track-search">Find tracks</label><input id="track-search" class="form-control mb-2" placeholder="Find a track…" @bind="search" @bind:event="oninput" />
+                <div class="track-picker">
+                    @foreach (var item in tracks.Where(t => !selected.Contains(t.Id) && t.Title.Contains(search, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        <button class="track-option" @onclick="() => selected.Add(item.Id)" disabled="@(Busy || selected.Count >= 99)"><span>＋ @item.Title</span><small>@item.FormattedDuration</small></button>
+                    }
+                </div>
+                @if (tracks.Count == 0) { <p>Add audio first. Your album can be saved empty while you build your library.</p><a href="/library/add">Add audio →</a> }
+            </section>
+        </div>
+        <div class="workflow-actions workflow-save"><button class="btn btn-primary btn-lg" disabled="@Busy" @onclick="Save">@(Busy ? "Saving…" : "Save album")</button><a class="btn btn-outline-secondary" href="/albums">Cancel</a>
+            @if (Id.HasValue) { <button class="btn btn-link text-danger" @onclick="() => showDelete = true" disabled="@Busy">Delete album</button> }
+        </div>
+        @if (showDelete) { <div class="workflow-panel"><p>Delete this album? Its tracks will stay in your library.</p><button class="btn btn-danger" disabled="@Busy" @onclick="Delete">Delete album</button><button class="btn btn-link" @onclick="() => showDelete = false">Keep album</button></div> }
+    }
+</div>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+    private string title = "", search = "";
+    private string? description, cover;
+    private int? parentId;
+    private bool hidden, removeCover, showDelete;
+    private int price;
+    private Guid? revision;
+    private byte[]? coverBytes;
+    private List<Album> all = [];
+    private List<MediaLibraryItem> tracks = [];
+    private List<int> selected = [];
+    protected override async Task LoadAsync()
+    {
+        title = ""; search = ""; description = null; cover = null; parentId = null;
+        hidden = false; removeCover = false; showDelete = false; price = 0;
+        revision = null; coverBytes = null; selected = [];
+        all = await Albums.GetAlbumsAsync(UserId);
+        tracks = await Library.GetUserLibraryAsync(UserId);
+        if (Id.HasValue)
+        {
+            var album = await Albums.GetAlbumAsync(UserId, Id.Value);
+            title = album.Title; description = album.Description; parentId = album.ParentId; hidden = album.Hidden; price = album.CreditPrice; revision = album.Revision;
+            selected = album.Tracks.OrderBy(t => t.Position).Select(t => t.MediaLibraryItemId).ToList();
+            cover = await Albums.GetCoverUrlAsync(UserId, Id.Value);
+        }
+    }
+    private void Move(int id, int delta)
+    {
+        var index = selected.IndexOf(id);
+        var target = index + delta;
+        if (target < 0 || target >= selected.Count) return;
+        (selected[index], selected[target]) = (selected[target], selected[index]);
+    }
+    private Task PickCover(InputFileChangeEventArgs e) => RunAsync(async () =>
+    {
+        await using var stream = e.File.OpenReadStream(5 * 1024 * 1024);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        coverBytes = buffer.ToArray(); removeCover = false;
+    });
+    private Task Save() => RunAsync(async () =>
+    {
+        var album = await Albums.SaveAlbumAsync(UserId, Id, title, description, parentId, hidden, price, selected, revision);
+        // Preserve the saved identity/revision if a cover upload is rejected.
+        Id = album.Id; revision = album.Revision;
+        if (coverBytes != null || removeCover) await Albums.SetCoverAsync(UserId, album.Id, removeCover ? null : coverBytes);
+        Navigation.NavigateTo($"/albums/{album.Id}");
+    });
+    private Task Delete() => RunAsync(async () => { await Albums.DeleteAlbumAsync(UserId, Id!.Value); Navigation.NavigateTo("/albums"); });
+}

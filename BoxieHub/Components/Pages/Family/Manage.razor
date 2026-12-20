@@ -1,0 +1,78 @@
+@page "/family/manage"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inherits BoxieHub.Components.Shared.FamilyPageBase
+@using BoxieHub.Services.Family
+@using BoxieHub.Components.Shared
+@inject IFamilyService Family
+
+<PageTitle>Manage family - BoxieHub</PageTitle>
+<div class="workflow-page">
+    <p><a href="/family">← Family listening</a></p>
+    <header class="workflow-heading"><div><p class="eyebrow">For parents</p><h1>Make it their own</h1><p>Profiles, Tonie assignments, and a little encouragement along the way.</p></div></header>
+    <WorkflowFeedback Error="@Error" Notice="@Notice" Loading="@Loading" />
+    @if (!Loading)
+    {
+        <div class="workflow-columns">
+            <section class="workflow-panel">
+                <h2>@(editingId.HasValue ? "Edit profile" : "Add a listener")</h2>
+                <label for="profile-choice" class="form-label">Profile</label><select id="profile-choice" class="form-select mb-3" @bind="editingId" @bind:after="SelectProfile"><option value="">Create a new profile</option>@foreach (var p in profiles) { <option value="@p.Id">@p.Avatar @p.Name</option> }</select>
+                <label for="profile-name" class="form-label">Name</label><input id="profile-name" class="form-control mb-3" maxlength="80" @bind="name" />
+                <fieldset><legend class="fs-6">Choose an avatar</legend><div class="avatar-picker">@foreach (var choice in FamilyService.Avatars) { <button class="avatar-choice @(avatar == choice ? "selected" : "")" aria-label="Avatar @choice" aria-pressed="@(avatar == choice)" @onclick="() => avatar = choice">@choice</button> }</div></fieldset>
+                <fieldset class="mt-3"><legend class="fs-6">Their Tonies</legend>
+                    @foreach (var tonie in tonies) { <label class="form-check mb-2"><input type="checkbox" class="form-check-input" checked="@assigned.Contains(tonie.Id)" @onchange="e => Assign(tonie.Id, e.Value is true)" /> @tonie.Name <small class="text-muted">· @tonie.Household?.Name</small></label> }
+                    @if (tonies.Count == 0) { <p><a href="/tonies">Link an account and refresh Tonies</a>, then assign them here.</p> }
+                </fieldset>
+                <button class="btn btn-primary mt-3" disabled="@Busy" @onclick="SaveProfile">Save profile</button>
+            </section>
+            <section class="workflow-panel">
+                <h2>Optional family shop</h2><p>Let listeners earn credits and unlock albums. An unlocked album can be used again without paying twice.</p>
+                <label class="form-check form-switch mb-3"><input type="checkbox" class="form-check-input" role="switch" @bind="shop" @bind:after="SaveShop" disabled="@Busy" /> Enable credits and vouchers</label>
+                <p class="small text-muted">Set prices when editing albums. Parent uploads always stay available.</p>
+                @if (shop)
+                {
+                    <h3>Give earned credits</h3>
+                    <label for="award-profile" class="form-label">Listener</label><select id="award-profile" class="form-select mb-3" @bind="awardProfileId" @bind:after="LoadLedger"><option value="">Choose a listener</option>@foreach (var p in profiles) { <option value="@p.Id">@p.Name · @p.Credits credits</option> }</select>
+                    <label for="award-amount" class="form-label">Credits</label><input id="award-amount" class="form-control mb-3" type="number" min="1" max="100000" @bind="amount" />
+                    <label for="award-reason" class="form-label">What did they earn them for?</label><input id="award-reason" class="form-control mb-3" maxlength="180" @bind="reason" @bind:event="oninput" placeholder="Helping with the garden" />
+                    <button class="btn btn-primary" disabled="@(Busy || !awardProfileId.HasValue || string.IsNullOrWhiteSpace(reason))" @onclick="Grant">Give credits</button>
+                    <hr /><h3>Make a voucher</h3><p>A voucher can be redeemed once, by one listener in your family.</p>
+                    <label for="voucher-amount" class="form-label">Voucher value</label><input id="voucher-amount" class="form-control mb-3" type="number" min="1" max="100000" @bind="voucherAmount" />
+                    <button class="btn btn-outline-primary" disabled="@Busy" @onclick="CreateVoucher">Create voucher</button>
+                    @if (voucherCode != null) { <p class="voucher-code mt-3" role="status">Voucher: <strong>@voucherCode</strong></p><p>Keep this code and enter it in a listener's space to redeem it.</p> }
+                }
+            </section>
+        </div>
+        @if (shop && ledger.Count > 0) { <section class="workflow-panel mt-4"><h2>Credit history</h2><ul class="credit-ledger">@foreach (var e in ledger) { <li><span>@e.Reason<small>@e.Created.ToLocalTime().ToString("g")</small></span><strong>@(e.Amount >= 0 ? "+" : "")@e.Amount</strong><span>Balance @e.Balance</span></li> }</ul></section> }
+    }
+</div>
+
+@code {
+    private List<FamilyProfile> profiles = [];
+    private List<Character> tonies = [];
+    private List<CreditEntry> ledger = [];
+    private int? editingId, awardProfileId;
+    private string name = "", avatar = "🐻", reason = "";
+    private string? voucherCode;
+    private HashSet<int> assigned = [];
+    private bool shop;
+    private int amount = 1, voucherAmount = 1;
+    protected override async Task LoadAsync()
+    {
+        profiles = await Family.GetProfilesAsync(UserId);
+        tonies = await Family.GetAvailableToniesAsync(UserId);
+        shop = await Family.IsShopEnabledAsync(UserId);
+    }
+    private void SelectProfile()
+    {
+        var profile = profiles.Find(p => p.Id == editingId);
+        name = profile?.Name ?? ""; avatar = profile?.Avatar ?? "🐻"; assigned = profile?.Tonies.Select(t => t.CharacterId).ToHashSet() ?? [];
+    }
+    private void Assign(int id, bool enabled) { if (enabled) assigned.Add(id); else assigned.Remove(id); }
+    private Task SaveProfile() => RunAsync(async () => { var profile = await Family.SaveProfileAsync(UserId, editingId, name, avatar, assigned.ToList()); editingId = profile.Id; await LoadAsync(); SelectProfile(); Notice = "Profile saved."; });
+    private Task SaveShop() => RunAsync(async () => { await Family.SetShopEnabledAsync(UserId, shop); Notice = shop ? "The family shop is on." : "The family shop is off. Albums remain available."; });
+    private Task Grant() => RunAsync(async () => { await Family.GrantCreditsAsync(UserId, awardProfileId!.Value, amount, reason); await LoadAsync(); await LoadLedgerCore(); reason = ""; Notice = "Credits awarded."; });
+    private Task CreateVoucher() => RunAsync(async () => { voucherCode = (await Family.CreateVoucherAsync(UserId, voucherAmount)).Code; });
+    private Task LoadLedger() => RunAsync(LoadLedgerCore);
+    private async Task LoadLedgerCore() { ledger = awardProfileId.HasValue ? await Family.GetLedgerAsync(UserId, awardProfileId.Value) : []; }
+}
