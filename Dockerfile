@@ -4,12 +4,11 @@ COPY . .
 RUN dotnet publish BoxieHub/BoxieHub.csproj -c Release -o /out /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
-ARG TARGETARCH
 ARG YTDLP_RELEASE=latest
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl nodejs ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /opt/yt-dlp \
-    && case "$TARGETARCH" in amd64) asset=yt-dlp_linux;; arm64) asset=yt-dlp_linux_aarch64;; *) exit 1;; esac \
+    && case "$(dpkg --print-architecture)" in amd64) asset=yt-dlp_linux;; arm64) asset=yt-dlp_linux_aarch64;; *) exit 1;; esac \
     && if [ "$YTDLP_RELEASE" = latest ]; then release_url=https://github.com/yt-dlp/yt-dlp/releases/latest/download; \
        else release_url="https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_RELEASE"; fi \
     && curl -fsSL "$release_url/$asset" -o "/opt/yt-dlp/$asset" \
