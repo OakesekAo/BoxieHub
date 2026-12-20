@@ -1,0 +1,20 @@
+@inherits FamilyPageBase
+@using BoxieHub.Services.Albums
+@inject IAlbumUploadService Uploads
+
+<section class="workflow-panel mb-4">
+    <div class="workflow-heading mb-3"><h2>Album uploads</h2><button class="btn btn-outline-secondary btn-sm" disabled="@Busy" @onclick="() => RunAsync(LoadAsync)">Refresh</button></div>
+    <WorkflowFeedback Error="@Error" Loading="@Loading" />
+    @if (!Loading && jobs.Count == 0) { <p>No album uploads yet. <a href="/albums">Choose an album</a> to get started.</p> }
+    <ul class="upload-history-list">
+        @foreach (var job in jobs)
+        {
+            <li><div><a href="/albums/uploads/@job.Id"><strong>@job.AlbumTitle</strong> → @job.TonieName</a><p class="small mb-0">@job.Message</p></div><span class="badge @(job.Status == AlbumUploadStatus.Completed ? "text-bg-success" : job.Status is AlbumUploadStatus.Failed or AlbumUploadStatus.NeedsReview ? "text-bg-warning" : "text-bg-secondary")">@job.Status</span></li>
+        }
+    </ul>
+</section>
+
+@code {
+    private List<AlbumUpload> jobs = [];
+    protected override async Task LoadAsync() { jobs = await Uploads.GetJobsAsync(UserId); }
+}

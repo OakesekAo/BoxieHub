@@ -287,6 +287,8 @@ public class MediaLibraryService : IMediaLibraryService
             }
 
             // Remove usages
+            if (await dbContext.AlbumTracks.AnyAsync(t => t.MediaLibraryItemId == id, ct))
+                throw new InvalidOperationException("Remove this track from its albums before deleting it.");
             dbContext.MediaLibraryUsages.RemoveRange(item.Usages);
             
             // Shared podcast blobs can outlive one subscriber's library entry.

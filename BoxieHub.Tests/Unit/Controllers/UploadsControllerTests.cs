@@ -68,6 +68,7 @@ public class UploadsControllerTests : TestBase
         var fileResult = (FileContentResult)result;
         Assert.That(fileResult.ContentType, Is.EqualTo("image/png"));
         Assert.That(fileResult.FileContents, Is.EqualTo(imageData));
+        Assert.That(fileResult.EnableRangeProcessing, Is.True);
         
         // Verify no S3 call was made
         _mockFileStorageService.Verify(

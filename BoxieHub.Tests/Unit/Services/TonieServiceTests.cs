@@ -394,6 +394,25 @@ public class TonieServiceTests : IDisposable
     // Note: LastAuthenticated update test removed because service properly disposes DbContext
     // This is tested in integration tests where we can verify the database state
 
+    [Fact]
+    public async Task ReorderWaitingBehindAnUploadCannotRemoveNewChapters()
+    {
+        await SetupDefaultCredential();
+        var current = CreateTestTonie("tonie1", "Latest name", "household1");
+        current.Chapters = [new ChapterDto { Id = "old", Title = "Latest title" },
+            new ChapterDto { Id = "new", Title = "Album chapter" }];
+        _mockBoxieClient.Setup(c => c.GetCreativeTonieDetailsAsync(
+            It.IsAny<string>(), It.IsAny<string>(), "household1", "tonie1", It.IsAny<CancellationToken>())).ReturnsAsync(current);
+        var gate = await TonieMutationGate.EnterAsync("household1", "tonie1", CancellationToken.None);
+        var reorder = _service.ReorderChaptersAsync(_testUserId, "household1", "tonie1", "Old name",
+            [new ChapterDto { Id = "old", Title = "Old title" }]);
+        Assert.False(reorder.IsCompleted);
+        gate.Dispose();
+        await Assert.ThrowsAsync<WorkflowException>(() => reorder);
+        _mockBoxieClient.Verify(c => c.PatchCreativeTonieAsync(It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<List<ChapterDto>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
     private async Task<TonieCredential> SetupDefaultCredential()
     {
         var credential = new TonieCredential

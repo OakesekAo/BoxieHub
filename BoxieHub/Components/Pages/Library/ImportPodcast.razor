@@ -16,7 +16,8 @@
 
 <PageTitle>Import from Podcast - BoxieHub</PageTitle>
 
-<div class="container mt-4">
+<div class="workflow-page">
+    <BoxieHub.Components.Shared.LibraryWorkflowNav />
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="/library">Library</a></li>
@@ -35,8 +36,8 @@
                 <div class="card-body">
                     <div class="mb-3">
                         <label class="form-label">Podcast RSS Feed URL *</label>
-                        <input type="text" 
-                               class="form-control @(validationError != null ? "is-invalid" : "")" 
+                        <input type="text"
+                               class="form-control @(validationError != null ? "is-invalid" : "")"
                                @bind="rssUrl"
                                @oninput="OnUrlChanged"
                                placeholder="https://example.com/podcast/feed.xml"
@@ -65,8 +66,8 @@
                         <div class="card mb-3 border-info">
                             <div class="row g-0">
                                 <div class="col-md-3">
-                                    <img src="@podcastInfo.ImageUrl" 
-                                         class="img-fluid rounded-start" 
+                                    <img src="@podcastInfo.ImageUrl"
+                                         class="img-fluid rounded-start"
                                          alt="Podcast cover"
                                          style="max-height: 200px; object-fit: cover; width: 100%;">
                                 </div>
@@ -107,12 +108,12 @@
                                     </button>
                                 </div>
                             </div>
-                            
+
                             <!-- Search Episodes -->
                             <div class="input-group mb-3">
                                 <span class="input-group-text"><i class="bi bi-search"></i></span>
-                                <input type="text" 
-                                       class="form-control" 
+                                <input type="text"
+                                       class="form-control"
                                        placeholder="Search episodes..."
                                        @bind="episodeSearchQuery"
                                        @bind:event="oninput" />
@@ -123,7 +124,7 @@
                                     </button>
                                 }
                             </div>
-                            
+
                             @if (!podcastInfo.Episodes.Any())
                             {
                                 <div class="alert alert-warning">
@@ -133,7 +134,7 @@
                             else
                             {
                                 var filteredEpisodes = GetFilteredImportEpisodes();
-                                
+
                                 @if (!filteredEpisodes.Any())
                                 {
                                     <div class="alert alert-info">
@@ -147,16 +148,16 @@
                                             Showing @filteredEpisodes.Count() of @podcastInfo.Episodes.Count episodes
                                         </small>
                                     </div>
-                                    
+
                                     <div class="list-group" style="max-height: 500px; overflow-y: auto;">
                                         @foreach (var episode in filteredEpisodes)
                                         {
-                                            <div class="list-group-item @(episode.IsSelected ? "active" : "")" 
+                                            <div class="list-group-item @(episode.IsSelected ? "active" : "")"
                                                  style="cursor: pointer;"
                                                  @onclick="() => ToggleEpisode(episode)">
                                                 <div class="d-flex align-items-start">
-                                                    <input type="checkbox" 
-                                                           class="form-check-input me-3 mt-1" 
+                                                    <input type="checkbox"
+                                                           class="form-check-input me-3 mt-1"
                                                            checked="@episode.IsSelected"
                                                            @onclick:stopPropagation="true"
                                                            @onchange="() => ToggleEpisode(episode)" />
@@ -203,7 +204,7 @@
                                 <strong>@SelectedCount</strong> episode(s) selected
                                 @if (SelectedCount > 0)
                                 {
-                                    <span> • Estimated total: @FormatTotalDuration()</span>
+                                    <span> â€¢ Estimated total: @FormatTotalDuration()</span>
                                 }
                             </div>
 
@@ -220,8 +221,8 @@
                                 <!-- Action Buttons -->
                                 <div class="d-grid gap-2">
                                     <!-- Always show Subscribe button when not subscribed -->
-                                    <button class="btn btn-outline-success" 
-                                            @onclick="SubscribeOnly" 
+                                    <button class="btn btn-outline-success"
+                                            @onclick="SubscribeOnly"
                                             disabled="@isProcessing">
                                         @if (isProcessing)
                                         {
@@ -229,9 +230,9 @@
                                         }
                                         <i class="bi bi-bookmark-plus"></i> Subscribe to Podcast
                                     </button>
-                                    
-                                    <button class="btn btn-primary btn-lg" 
-                                            @onclick="StartImport" 
+
+                                    <button class="btn btn-primary btn-lg"
+                                            @onclick="StartImport"
                                             disabled="@(isProcessing || SelectedCount == 0)">
                                         @if (isProcessing)
                                         {
@@ -253,8 +254,8 @@
                                     <a href="/library/podcasts" class="alert-link">View in My Podcasts</a>
                                 </div>
 
-                                <button class="btn btn-primary btn-lg w-100" 
-                                        @onclick="StartImport" 
+                                <button class="btn btn-primary btn-lg w-100"
+                                        @onclick="StartImport"
                                         disabled="@(isProcessing || SelectedCount == 0)">
                                     @if (isProcessing)
                                     {
@@ -287,7 +288,7 @@
                                     <div class="flex-grow-1">
                                         <h6 class="mb-1">@job.SourceTitle</h6>
                                         <small class="text-muted">
-                                            @job.Created.ToString("MMM dd, yyyy h:mm tt") • 
+                                            @job.Created.ToString("MMM dd, yyyy h:mm tt") â€¢
                                             @job.Status
                                         </small>
                                     </div>
@@ -301,7 +302,7 @@
                                 @if (job.StatusEnum is ImportJobStatus.Downloading or ImportJobStatus.Processing or ImportJobStatus.Saving)
                                 {
                                     <div class="progress mt-2" style="height: 20px;">
-                                        <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                        <div class="progress-bar progress-bar-striped progress-bar-animated"
                                              style="width: @(job.ProgressPercentage)%">
                                             @job.ProgressPercentage%
                                         </div>
@@ -327,9 +328,9 @@
                         <li>Click "Import to Library"</li>
                         <li>Audio will be downloaded and saved</li>
                     </ol>
-                    
+
                     <hr />
-                    
+
                     <h6><i class="bi bi-check-circle"></i> Supported</h6>
                     <ul class="small mb-0">
                         <li>Any public RSS 2.0 or Atom feed</li>
@@ -337,9 +338,9 @@
                         <li>Batch import (multiple episodes)</li>
                         <li>Automatic metadata extraction</li>
                     </ul>
-                    
+
                     <hr />
-                    
+
                     <h6><i class="bi bi-lightbulb"></i> Tips</h6>
                     <ul class="small mb-0">
                         <li>Most podcast apps show the RSS feed URL in settings</li>
@@ -406,7 +407,7 @@
         validationError = null;
         podcastInfo = null;
         isAlreadySubscribed = false;
-        
+
         // Debounce feed loading (wait 800ms after user stops typing)
         debounceTimer?.Dispose();
         debounceTimer = new System.Threading.Timer(async _ =>
@@ -426,14 +427,14 @@
             podcastInfo = null;
             return;
         }
-        
+
         isLoadingFeed = true;
         validationError = null;
-        
+
         try
         {
             podcastInfo = await PodcastService.GetFeedInfoAsync(rssUrl);
-            
+
             if (!podcastInfo.IsValid)
             {
                 validationError = podcastInfo.ErrorMessage;
@@ -444,7 +445,7 @@
                 // Check if user is already subscribed
                 var authState = await AuthStateProvider.GetAuthenticationStateAsync();
                 var userId = authState.User.FindFirstValue(ClaimTypes.NameIdentifier);
-                
+
                 if (!string.IsNullOrEmpty(userId))
                 {
                     var existing = await SavedPodcastService.GetUserSubscriptionsAsync(userId);
@@ -496,7 +497,7 @@
             return;
 
         isProcessing = true;
-        
+
         try
         {
             var authState = await AuthStateProvider.GetAuthenticationStateAsync();
@@ -537,7 +538,7 @@
             return;
 
         isProcessing = true;
-        
+
         try
         {
             var authState = await AuthStateProvider.GetAuthenticationStateAsync();
@@ -577,7 +578,7 @@
                 // Enqueue for background processing
                 await JobProcessor.EnqueueJobAsync(job.Id);
 
-                Logger.LogInformation("Started podcast import job {JobId} for episode: {Title}", 
+                Logger.LogInformation("Started podcast import job {JobId} for episode: {Title}",
                     job.Id, episode.Title);
 
                 // Add to recent jobs list
@@ -662,13 +663,13 @@
     private string FormatTotalDuration()
     {
         if (podcastInfo == null) return "0m";
-        
+
         var totalSeconds = podcastInfo.Episodes
             .Where(e => e.IsSelected)
             .Sum(e => e.Duration.TotalSeconds);
-            
+
         var duration = TimeSpan.FromSeconds(totalSeconds);
-        
+
         if (duration.TotalHours >= 1)
             return $"{(int)duration.TotalHours}h {duration.Minutes}m";
         return $"{duration.Minutes}m";

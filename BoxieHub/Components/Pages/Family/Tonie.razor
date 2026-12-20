@@ -1,0 +1,40 @@
+@page "/family/{Id:int}/tonies/{HouseholdId}/{TonieId}"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = FamilyAuthorization.ListeningPolicy)]
+@inherits BoxieHub.Components.Shared.FamilyPageBase
+@using BoxieHub.Services
+@using BoxieHub.Services.Family
+@using BoxieHub.Models.BoxieCloud
+@using BoxieHub.Components.Shared
+@inject ITonieService Tonies
+@inject IFamilyService Family
+
+<PageTitle>@(tonie?.Name ?? "Your Tonie") - BoxieHub</PageTitle>
+<div class="workflow-page narrow-workflow">
+    <p><a href="/family/@Id">← Your albums</a></p>
+    <WorkflowFeedback Error="@Error" Loading="@Loading" />
+    @if (tonie != null && !Loading)
+    {
+        <header class="album-detail-heading"><AlbumArtwork Url="@tonie.ImageUrl" Title="@tonie.Name" /><div><p class="eyebrow">Ready for your next story</p><h1>@tonie.Name</h1><p>@tonie.ChaptersPresent chapters · @Math.Floor(tonie.SecondsRemaining / 60) minutes free</p><button class="btn btn-outline-primary" disabled="@Busy" @onclick="() => RunAsync(LoadAsync)">Refresh chapters</button></div></header>
+        @if (tonie.Transcoding) { <p role="status">Tonie Cloud is getting the audio ready.</p> }
+        <ol class="track-list">@foreach (var chapter in tonie.Chapters ?? []) { <li><div>@chapter.Title<small>@Math.Ceiling(chapter.Seconds / 60) min</small></div></li> }</ol>
+        <p class="mt-4">Put the Tonie on your connected Toniebox to download its latest audio.</p>
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    [Parameter] public string HouseholdId { get; set; } = "";
+    [Parameter] public string TonieId { get; set; } = "";
+    private CreativeTonieDto? tonie;
+    protected override async Task LoadAsync()
+    {
+        RequireListeningProfile(Id);
+        var profile = (await Family.GetProfilesAsync(UserId)).Find(p => p.Id == Id);
+        var allowed = (await Family.GetAvailableToniesAsync(UserId)).Select(t => t.Id).ToHashSet();
+        if (profile == null || !profile.Tonies.Any(t => allowed.Contains(t.CharacterId) &&
+            t.Character.ExternalCharacterId == TonieId && t.Character.Household?.ExternalId == HouseholdId))
+            throw new WorkflowException("This Tonie is not assigned to this listener.");
+        tonie = await Tonies.GetCreativeTonieDetailsAsync(UserId, HouseholdId, TonieId, true);
+    }
+}

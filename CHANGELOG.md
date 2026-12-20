@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Ordered albums, nested folder import, inherited covers and hidden family folders.
+- Visual album-to-Tonie selection with explicit append/replace confirmation and durable multi-track uploads.
+- Confirmed current-album cards, cloud transcoding progress and recovery without repeating uncertain updates.
+- Family avatars, Tonie assignments and restricted listener sessions with parent reauthentication.
+- Optional earned credits, one-use vouchers, album unlocks and a transactional credit ledger.
+- PostgreSQL concurrency tests, desktop/mobile browser acceptance, coverage reports and regression CI.
 - YouTube single video import with preview and metadata extraction
 - YouTube playlist batch import (up to 50 videos)
 - Background job processing for imports
@@ -24,6 +30,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Description truncation for long YouTube descriptions
 
 ### Changed
+- Simplified home, navigation and add-audio workflows while retaining existing library, import, account and storage features.
+- Chapter reorder refreshes the current cloud list under the shared mutation lock, preventing loss of newly uploaded chapters.
+- Database audio previews now support byte ranges for seeking.
 - Improved error messages with full exception chains
 - Optimized polling (stops when no active jobs)
 - Switched to lowest bitrate audio for Toniebox imports

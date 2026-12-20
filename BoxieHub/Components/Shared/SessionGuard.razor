@@ -1,0 +1,36 @@
+@rendermode InteractiveServer
+@implements IDisposable
+@inject AuthenticationStateProvider Authentication
+@inject NavigationManager Navigation
+
+@code {
+    private bool subscribed;
+    private bool authenticated;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        authenticated = (await Authentication.GetAuthenticationStateAsync()).User.Identity?.IsAuthenticated == true;
+        Authentication.AuthenticationStateChanged += Changed;
+        subscribed = true;
+    }
+
+    private void Changed(Task<AuthenticationState> state) => _ = ApplyAsync(state);
+
+    private async Task ApplyAsync(Task<AuthenticationState> state)
+    {
+        var current = (await state).User.Identity?.IsAuthenticated == true;
+        // /family submits a normal full-page form whose response installs the
+        // listener cookie. Do not race that response with a second navigation.
+        // That chooser has no interactive parent mutations; subsequent requests
+        // also validate the rotated stamp.
+        if (authenticated && !current && new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/') != "/family")
+            await InvokeAsync(() => Navigation.NavigateTo("/Account/Login", forceLoad: true));
+        authenticated = current;
+    }
+
+    public void Dispose()
+    {
+        if (subscribed) Authentication.AuthenticationStateChanged -= Changed;
+    }
+}

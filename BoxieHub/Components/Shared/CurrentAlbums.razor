@@ -1,0 +1,29 @@
+@inherits FamilyPageBase
+@using BoxieHub.Models.BoxieCloud
+@using BoxieHub.Services.Albums
+@inject IAlbumService Albums
+@inject IAlbumUploadService Uploads
+
+@if (!string.IsNullOrEmpty(Error)) { <p class="small text-muted" role="status">Album details are temporarily unavailable.</p> }
+@foreach (var album in current)
+{
+    <div class="current-album"><a href="/albums/@album.Id">@if (covers.GetValueOrDefault(album.Id) is string url) { <img src="@url" alt="" /> }<strong>@album.Title</strong></a><small class="d-block text-muted">Album chapters present at last sync</small></div>
+}
+@if (pending) { <p class="small text-muted"><i class="bi bi-hourglass-split"></i> An album upload is pending. <a href="/tonies/uploads">Check progress</a></p> }
+@if (needsReview) { <p class="small text-warning-emphasis">An upload needs checking. <a href="/tonies/uploads">Open history</a></p> }
+
+@code {
+    [Parameter, EditorRequired] public CreativeTonieDto Tonie { get; set; } = null!;
+    private List<Album> current = [];
+    private Dictionary<int, string?> covers = [];
+    private bool pending, needsReview;
+    protected override async Task LoadAsync()
+    {
+        var mapping = await Uploads.GetCurrentAlbumsAsync(UserId, [Tonie]);
+        current = mapping.GetValueOrDefault($"{Tonie.HouseholdId}/{Tonie.Id}") ?? [];
+        foreach (var album in current) covers[album.Id] = await Albums.GetCoverUrlAsync(UserId, album.Id);
+        var jobs = (await Uploads.GetJobsAsync(UserId)).Where(j => j.HouseholdId == Tonie.HouseholdId && j.TonieId == Tonie.Id);
+        pending = jobs.Any(j => j.IsActive);
+        needsReview = jobs.Any(j => j.Status == AlbumUploadStatus.NeedsReview);
+    }
+}

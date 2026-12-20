@@ -1,0 +1,76 @@
+name: Test BoxieHub workflows
+on:
+  push:
+    branches: [master]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: boxiehub
+          POSTGRES_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-ci
+          POSTGRES_DB: boxiehub_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U boxiehub"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGPASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}-ci
+      BOXIE_PARITY_POSTGRES: Host=localhost;Database=postgres;Username=boxiehub
+      ConnectionStrings__DBConnection: Host=localhost;Database=boxiehub_ci;Username=boxiehub
+      DOTNET_PROCESSOR_COUNT: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Prepare isolated application configuration
+        run: echo '{"S3Storage":{"AccessKey":"","SecretKey":""},"AllowedHosts":"*"}' > BoxieHub/appsettings.json
+      - name: Full regression suite, including PostgreSQL concurrency
+        run: >-
+          dotnet test BoxieHub.Tests/BoxieHub.Tests.csproj -c Release
+          --filter 'FullyQualifiedName!~BoxieCloudIntegrationTests'
+          --settings BoxieHub.Tests/coverage.runsettings
+          --collect 'Code Coverage;Format=cobertura'
+          --logger 'trx;LogFileName=regression.trx'
+      - name: Verify migration and fresh schema
+        run: |
+          dotnet tool install dotnet-ef --tool-path /tmp/boxie-ef --version '10.*'
+          /tmp/boxie-ef/dotnet-ef migrations has-pending-model-changes --project BoxieHub
+          /tmp/boxie-ef/dotnet-ef database update --project BoxieHub
+      - name: Publish
+        run: dotnet publish BoxieHub -c Release -o /tmp/boxie-publish /p:UseAppHost=false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install browser harness
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Real browser workflows on desktop and phone
+        env:
+          BOXIE_TEST_ORIGIN: http://localhost:8787
+          BOXIE_BROWSER_CHANNEL: chromium
+          BOXIE_BROWSER_ARTIFACTS: browser-artifacts
+          ASPNETCORE_URLS: http://localhost:8787
+          ASPNETCORE_ENVIRONMENT: Production
+        run: |
+          (cd /tmp/boxie-publish && dotnet BoxieHub.dll) > /tmp/boxie-browser-server.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://localhost:8787/healthz > /dev/null; then break; fi
+            sleep 2
+          done
+          python BoxieHub.Tests/Browser/parity_acceptance.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression-evidence
+          path: |
+            BoxieHub.Tests/TestResults
+            browser-artifacts
+            /tmp/boxie-browser-server.log
