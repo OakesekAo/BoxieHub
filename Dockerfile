@@ -5,7 +5,7 @@ COPY BoxieHub.Client/BoxieHub.Client.csproj BoxieHub.Client/
 RUN dotnet restore BoxieHub/BoxieHub.csproj
 COPY BoxieHub/ BoxieHub/
 COPY BoxieHub.Client/ BoxieHub.Client/
-RUN dotnet publish BoxieHub/BoxieHub.csproj --no-restore -c Release -o /out /p:UseAppHost=false
+RUN dotnet publish BoxieHub/BoxieHub.csproj -c Release -o /out /p:UseAppHost=false
 
 FROM node:24-bookworm-slim AS javascript
 
