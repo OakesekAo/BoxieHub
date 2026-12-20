@@ -32,3 +32,4 @@
 /* Keep native file inputs and grid children within narrow phone panels. */
 .workflow-panel{min-width:0}.workflow-page input[type=file]{width:100%;min-width:0;max-width:100%}
 @media(max-width:767px){.workflow-columns,.source-grid{grid-template-columns:minmax(0,1fr)}}
+.footerStyle .text-muted{color:#bed1d4!important}

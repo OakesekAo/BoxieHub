@@ -94,7 +94,12 @@ opt-in and is never executed by CI.
 Fresh PostgreSQL migration passed. Migration of a restored production copy passed
 and preserved its one user; production was not restored or replaced for testing.
 EF reports no pending model changes. An isolated migration downgrade to TowerNet10Hosting followed by reapplication
-also passed. Final desktop/mobile results are recorded below after completion.
+also passed. Desktop (1280 px) and phone (390 px) browser acceptance passed registration,
+confirmation, all existing workflow routes, folder/WAV import, nested and hidden
+albums, inherited covers, track order, byte-range audio preview, credits, vouchers,
+purchases, listener cookies, old-cookie rejection, two-tab revocation, parent
+reauthentication and responsive layouts. No JS errors or HTTP 5xx occurred. The
+synthetic account was deleted. Screenshots and logs are retained locally.
 
 ## Deployment and bounded cloud acceptance
 
