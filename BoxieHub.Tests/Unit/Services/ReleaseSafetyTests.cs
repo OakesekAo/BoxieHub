@@ -70,6 +70,49 @@ public class ReleaseSafetyTests
     }
 
     [Fact]
+    public async Task Restart_DoesNotRepeatCompletedOrUncertainCloudUploads()
+    {
+        var factory = Factory();
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            db.TonieUploadJobs.AddRange(
+                new TonieUploadJob { Id = 1, UserId = "owner", HouseholdId = "home",
+                    TonieId = "tonie", StatusEnum = TonieUploadJobStatus.Refreshing },
+                new TonieUploadJob { Id = 2, UserId = "owner", HouseholdId = "home",
+                    TonieId = "tonie", StatusEnum = TonieUploadJobStatus.Uploading });
+            await db.SaveChangesAsync();
+        }
+        var tonies = new Mock<ITonieService>(MockBehavior.Strict);
+        var jobs = new Mock<ITonieUploadJobService>(MockBehavior.Strict);
+        using var services = new ServiceCollection()
+            .AddSingleton(factory).AddSingleton(jobs.Object)
+            .AddSingleton(tonies.Object)
+            .AddSingleton(Mock.Of<IFileStorageService>()).BuildServiceProvider();
+        using var worker = new TonieUploadJobProcessor(services,
+            NullLogger<TonieUploadJobProcessor>.Instance);
+        await worker.StartAsync(CancellationToken.None);
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (true)
+            {
+                await using var db = await factory.CreateDbContextAsync(timeout.Token);
+                var statuses = await db.TonieUploadJobs.OrderBy(j => j.Id)
+                    .Select(j => j.Status).ToListAsync(timeout.Token);
+                if (statuses.SequenceEqual(new[] { "Completed", "Failed" })) break;
+                await Task.Delay(10, timeout.Token);
+            }
+            tonies.VerifyNoOtherCalls();
+            jobs.VerifyNoOtherCalls();
+        }
+        finally
+        {
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await worker.StopAsync(stop.Token);
+        }
+    }
+
+    [Fact]
     public async Task Restart_DrainsMoreJobsThanChannelCapacity()
     {
         var factory = Factory();

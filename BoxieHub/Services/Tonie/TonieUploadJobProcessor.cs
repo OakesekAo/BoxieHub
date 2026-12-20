@@ -101,16 +101,37 @@ public class TonieUploadJobProcessor : BackgroundService
                            j.Status == nameof(TonieUploadJobStatus.Uploading) ||
                            j.Status == nameof(TonieUploadJobStatus.Refreshing))
                 .OrderBy(j => j.Created)
-                .Select(j => j.Id)
                 .ToListAsync(ct);
 
             if (pendingJobs.Any())
             {
                 _logger.LogInformation("Re-queuing {Count} pending Tonie upload jobs", pendingJobs.Count);
-                foreach (var jobId in pendingJobs)
+                foreach (var job in pendingJobs)
                 {
-                    await _jobQueue.Writer.WriteAsync(jobId, ct);
+                    if (job.StatusEnum == TonieUploadJobStatus.Refreshing)
+                    {
+                        // Cloud upload already succeeded. Never append the chapter again.
+                        job.StatusEnum = TonieUploadJobStatus.Completed;
+                        job.ProgressPercentage = 100;
+                        job.StatusMessage = "Upload completed before restart.";
+                        job.Completed = DateTimeOffset.UtcNow;
+                        job.Modified = DateTimeOffset.UtcNow;
+                    }
+                    else if (job.StatusEnum == TonieUploadJobStatus.Uploading)
+                    {
+                        // The remote side effect is uncertain after interruption.
+                        job.StatusEnum = TonieUploadJobStatus.Failed;
+                        job.ErrorMessage = "Upload was interrupted. Check the Tonie for the chapter before retrying.";
+                        job.StatusMessage = "Previous upload needs checking.";
+                        job.Completed = DateTimeOffset.UtcNow;
+                        job.Modified = DateTimeOffset.UtcNow;
+                    }
+                    else
+                    {
+                        await _jobQueue.Writer.WriteAsync(job.Id, ct);
+                    }
                 }
+                await dbContext.SaveChangesAsync(ct);
             }
         }
         catch (Exception ex)
