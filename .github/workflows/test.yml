@@ -6,6 +6,18 @@ on:
 permissions:
   contents: read
 jobs:
+  downloader-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare isolated image configuration
+        run: echo '{"S3Storage":{"AccessKey":"","SecretKey":""},"AllowedHosts":"*"}' > BoxieHub/appsettings.json
+      - name: Build runtime image with downloader dependencies
+        run: docker build -t boxiehub-downloader-check .
+      - name: Verify downloader installation and update permissions as application user
+        run: |
+          docker run --rm --entrypoint sh boxiehub-downloader-check -c \
+            'test "$(id -u)" != 0 && test -w /opt/yt-dlp && yt-dlp --version && node --version && ffmpeg -version'
   regression:
     runs-on: ubuntu-latest
     services:

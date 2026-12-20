@@ -4,9 +4,11 @@ using YoutubeExplode.Videos.Streams;
 
 namespace BoxieHub.Services.Import;
 
-public sealed class YoutubeExplodeSource : IYouTubeSource
+public sealed class YoutubeExplodeSource : IYouTubeSource, IDisposable
 {
     private readonly YoutubeClient _client = new();
+
+    public void Dispose() => _client.Dispose();
 
     public async Task<YouTubeVideoInfo> GetVideoAsync(string url, CancellationToken ct)
     {
