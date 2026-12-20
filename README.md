@@ -541,4 +541,8 @@ This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) 
 
 [? Back to Top](#boxiehub-)
 
-</div>
+</div>## Albums and family listening
+
+Browse ordered albums with cover pictures, import nested folders, then choose a Tonie and review an explicit append or replace upload. Family profiles have avatars and assigned Tonies. An optional shop adds earned credits, one-use vouchers and reusable album unlocks. Parent controls require signing in again after entering listener mode.
+
+Existing single-track, YouTube, playlist, podcast, metadata, account and storage workflows remain available through Add audio and Library & activity. See [the parity guide](docs/CREATIVE_MANAGER_PARITY.md) and [release verification](docs/PARITY_RELEASE_REVIEW.md).

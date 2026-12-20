@@ -1,0 +1,27 @@
+@page "/family"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inherits BoxieHub.Components.Shared.FamilyPageBase
+@using BoxieHub.Services.Family
+@using BoxieHub.Components.Shared
+@inject IFamilyService Family
+
+<PageTitle>Family listening - BoxieHub</PageTitle>
+<div class="workflow-page">
+    <header class="workflow-heading"><div><p class="eyebrow">A little space for everyone</p><h1>Who's listening?</h1><p>Choose a profile to browse albums and its assigned Tonies.</p></div><a class="btn btn-outline-primary" href="/family/manage">Manage family</a></header>
+    <WorkflowFeedback Error="@Error" Loading="@Loading" />
+    <div class="artwork-grid profile-grid">
+        @foreach (var profile in profiles)
+        {
+            <form action="/family/select" method="post" data-enhance="false" class="artwork-card profile-card"><AntiforgeryToken /><input type="hidden" name="profileId" value="@profile.Id" /><button class="profile-select" type="submit"><span class="profile-avatar" aria-hidden="true">@profile.Avatar</span><h2>@profile.Name</h2><p>@profile.Tonies.Count Tonies @if (shop) { <span>· @profile.Credits credits</span> }</p></button></form>
+        }
+    </div>
+    @if (!Loading && profiles.Count == 0) { <div class="workflow-empty"><h2>Make room for the family</h2><p>Add a name, choose an avatar, and assign their Tonies.</p><a class="btn btn-primary" href="/family/manage">Create a profile</a></div> }
+    <p class="small text-muted mt-4">Choosing a listener starts a restricted family session on this browser. Sign in again to return to parent controls.</p>
+</div>
+
+@code {
+    private List<FamilyProfile> profiles = [];
+    private bool shop;
+    protected override async Task LoadAsync() { profiles = await Family.GetProfilesAsync(UserId); shop = await Family.IsShopEnabledAsync(UserId); }
+}

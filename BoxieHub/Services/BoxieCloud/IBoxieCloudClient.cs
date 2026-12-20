@@ -8,6 +8,8 @@ namespace BoxieHub.Services.BoxieCloud;
 /// </summary>
 public interface IBoxieCloudClient
 {
+    /// <summary>Stage one audio blob without changing any Tonie's chapters.</summary>
+    Task<string> StageAudioAsync(string username, string password, Stream audioStream, CancellationToken ct = default);
     /// <summary>
     /// Get all households for authenticated user
     /// </summary>

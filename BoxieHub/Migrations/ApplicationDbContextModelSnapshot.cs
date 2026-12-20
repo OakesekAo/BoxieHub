@@ -18,10 +18,213 @@ namespace BoxieHub.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.18")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("BoxieHub.Models.Album", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<Guid?>("CoverId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("CreditPrice")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("ParentId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CoverId");
+
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex("UserId", "ParentId");
+
+                    b.ToTable("Albums");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.AlbumTrack", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AlbumId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MediaLibraryItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MediaLibraryItemId");
+
+                    b.HasIndex("AlbumId", "MediaLibraryItemId")
+                        .IsUnique();
+
+                    b.ToTable("AlbumTracks");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.AlbumUnlock", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AlbumId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FamilyProfileId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlbumId");
+
+                    b.HasIndex("FamilyProfileId", "AlbumId")
+                        .IsUnique();
+
+                    b.ToTable("AlbumUnlocks");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.AlbumUpload", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AlbumId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("AlbumRevision")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AlbumTitle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("BeforeChaptersJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("CancelRequested")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("Completed")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("FamilyProfileId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("HouseholdId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("Mode")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Modified")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Progress")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("RequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TonieId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("TonieName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("TracksJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlbumId");
+
+                    b.HasIndex("FamilyProfileId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("UserId", "RequestId")
+                        .IsUnique();
+
+                    b.ToTable("AlbumUploads");
+                });
 
             modelBuilder.Entity("BoxieHub.Models.ApplicationUser", b =>
                 {
@@ -319,6 +522,38 @@ namespace BoxieHub.Migrations
                     b.ToTable("ContentItems");
                 });
 
+            modelBuilder.Entity("BoxieHub.Models.CreditEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Balance")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Created")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("FamilyProfileId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FamilyProfileId", "Created");
+
+                    b.ToTable("CreditEntries");
+                });
+
             modelBuilder.Entity("BoxieHub.Models.Device", b =>
                 {
                     b.Property<int>("Id")
@@ -352,6 +587,98 @@ namespace BoxieHub.Migrations
                     b.HasIndex("HouseholdId");
 
                     b.ToTable("Devices");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.FamilyProfile", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Avatar")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Credits")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("FamilyProfiles");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.FamilySettings", b =>
+                {
+                    b.Property<string>("UserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.Property<bool>("ShopEnabled")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("UserId");
+
+                    b.ToTable("FamilySettings");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.FamilyVoucher", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset?>("Redeemed")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RedeemedById")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("character varying(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("FamilyVouchers");
                 });
 
             modelBuilder.Entity("BoxieHub.Models.FileUpload", b =>
@@ -413,7 +740,7 @@ namespace BoxieHub.Migrations
 
                     b.ToTable("FileUploads");
 
-                    b.HasDiscriminator().HasValue("FileUpload");
+                    b.HasDiscriminator<string>("Discriminator").HasValue("FileUpload");
 
                     b.UseTphMappingStrategy();
                 });
@@ -614,7 +941,7 @@ namespace BoxieHub.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
-                    b.Property<List<string>>("Tags")
+                    b.PrimitiveCollection<List<string>>("Tags")
                         .IsRequired()
                         .HasColumnType("text[]");
 
@@ -809,6 +1136,30 @@ namespace BoxieHub.Migrations
                         .HasDatabaseName("IX_PodcastSubscriptions_UserId_PodcastId");
 
                     b.ToTable("PodcastSubscriptions");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.ProfileTonie", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CharacterId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("FamilyProfileId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CharacterId");
+
+                    b.HasIndex("FamilyProfileId", "CharacterId")
+                        .IsUnique();
+
+                    b.ToTable("ProfileTonies");
                 });
 
             modelBuilder.Entity("BoxieHub.Models.SavedPodcast", b =>
@@ -1282,6 +1633,95 @@ namespace BoxieHub.Migrations
                     b.HasDiscriminator().HasValue("ImageUpload");
                 });
 
+            modelBuilder.Entity("BoxieHub.Models.Album", b =>
+                {
+                    b.HasOne("BoxieHub.Models.FileUpload", "Cover")
+                        .WithMany()
+                        .HasForeignKey("CoverId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("BoxieHub.Models.Album", "Parent")
+                        .WithMany()
+                        .HasForeignKey("ParentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("BoxieHub.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Cover");
+
+                    b.Navigation("Parent");
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.AlbumTrack", b =>
+                {
+                    b.HasOne("BoxieHub.Models.Album", "Album")
+                        .WithMany("Tracks")
+                        .HasForeignKey("AlbumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoxieHub.Models.MediaLibraryItem", "MediaLibraryItem")
+                        .WithMany()
+                        .HasForeignKey("MediaLibraryItemId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Album");
+
+                    b.Navigation("MediaLibraryItem");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.AlbumUnlock", b =>
+                {
+                    b.HasOne("BoxieHub.Models.Album", "Album")
+                        .WithMany()
+                        .HasForeignKey("AlbumId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoxieHub.Models.FamilyProfile", "FamilyProfile")
+                        .WithMany()
+                        .HasForeignKey("FamilyProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Album");
+
+                    b.Navigation("FamilyProfile");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.AlbumUpload", b =>
+                {
+                    b.HasOne("BoxieHub.Models.Album", "Album")
+                        .WithMany()
+                        .HasForeignKey("AlbumId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("BoxieHub.Models.FamilyProfile", "FamilyProfile")
+                        .WithMany()
+                        .HasForeignKey("FamilyProfileId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("BoxieHub.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Album");
+
+                    b.Navigation("FamilyProfile");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BoxieHub.Models.AudioUploadHistory", b =>
                 {
                     b.HasOne("BoxieHub.Models.FileUpload", "FileUpload")
@@ -1358,6 +1798,17 @@ namespace BoxieHub.Migrations
                     b.Navigation("Upload");
                 });
 
+            modelBuilder.Entity("BoxieHub.Models.CreditEntry", b =>
+                {
+                    b.HasOne("BoxieHub.Models.FamilyProfile", "FamilyProfile")
+                        .WithMany()
+                        .HasForeignKey("FamilyProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("FamilyProfile");
+                });
+
             modelBuilder.Entity("BoxieHub.Models.Device", b =>
                 {
                     b.HasOne("BoxieHub.Models.Household", "Household")
@@ -1367,6 +1818,39 @@ namespace BoxieHub.Migrations
                         .IsRequired();
 
                     b.Navigation("Household");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.FamilyProfile", b =>
+                {
+                    b.HasOne("BoxieHub.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.FamilySettings", b =>
+                {
+                    b.HasOne("BoxieHub.Models.ApplicationUser", "User")
+                        .WithOne()
+                        .HasForeignKey("BoxieHub.Models.FamilySettings", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.FamilyVoucher", b =>
+                {
+                    b.HasOne("BoxieHub.Models.ApplicationUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("BoxieHub.Models.FileUpload", b =>
@@ -1480,6 +1964,25 @@ namespace BoxieHub.Migrations
                     b.Navigation("SavedPodcast");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.ProfileTonie", b =>
+                {
+                    b.HasOne("BoxieHub.Models.Character", "Character")
+                        .WithMany()
+                        .HasForeignKey("CharacterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BoxieHub.Models.FamilyProfile", "FamilyProfile")
+                        .WithMany("Tonies")
+                        .HasForeignKey("FamilyProfileId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Character");
+
+                    b.Navigation("FamilyProfile");
                 });
 
             modelBuilder.Entity("BoxieHub.Models.SyncJob", b =>
@@ -1616,6 +2119,11 @@ namespace BoxieHub.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BoxieHub.Models.Album", b =>
+                {
+                    b.Navigation("Tracks");
+                });
+
             modelBuilder.Entity("BoxieHub.Models.Character", b =>
                 {
                     b.Navigation("Assignments");
@@ -1631,6 +2139,11 @@ namespace BoxieHub.Migrations
                     b.Navigation("Assignments");
 
                     b.Navigation("SyncJobs");
+                });
+
+            modelBuilder.Entity("BoxieHub.Models.FamilyProfile", b =>
+                {
+                    b.Navigation("Tonies");
                 });
 
             modelBuilder.Entity("BoxieHub.Models.Household", b =>

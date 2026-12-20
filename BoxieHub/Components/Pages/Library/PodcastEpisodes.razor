@@ -1,6 +1,7 @@
 @rendermode InteractiveServer
 @page "/library/podcasts/{podcastId:int}"
 @using BoxieHub.Services.Import
+@using BoxieHub.Components.Pages.Library.Components
 @using BoxieHub.Services
 @using BoxieHub.Models
 @using System.Security.Claims
@@ -16,7 +17,8 @@
 
 <PageTitle>@podcastTitle - BoxieHub</PageTitle>
 
-<div class="container mt-4">
+<div class="workflow-page">
+    <BoxieHub.Components.Shared.LibraryWorkflowNav />
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><a href="/library">Library</a></li>

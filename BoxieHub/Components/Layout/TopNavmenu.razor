@@ -1,143 +1,55 @@
-<nav class="navbar navbar-expand-lg navStyle" data-bs-theme="dark">
+<nav class="navbar navbar-expand-lg navStyle" data-bs-theme="dark" aria-label="Main navigation">
     <div class="container-xxl">
-        <a href="/" class="navbar-brand d-flex align-items-center me-3">
-            <i class="bi bi-box-seam-fill text-primary" style="font-size: 2rem; margin-right: 0.5rem;"></i>
-            <span class="fw-bold" style="font-size: 1.5rem;">BoxieHub</span>
-        </a>
-        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle Navigation">
-            <span class="navbar-toggler-icon"></span>
-        </button>
-        <!-- Menu Links -->
+        <a href="/" class="navbar-brand fw-bold"><i class="bi bi-box-seam-fill me-2" aria-hidden="true"></i>BoxieHub</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="Toggle navigation"><span class="navbar-toggler-icon"></span></button>
         <div class="collapse navbar-collapse" id="navbarContent">
-            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-                <li class="nav-item">
-                    <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
-                        <i class="bi bi-house"></i>
-                        <span>Home</span>
-                    </NavLink>
-                </li>
-
-
-                <AuthorizeView>
+            <ul class="navbar-nav me-auto gap-lg-2">
+                <AuthorizeView Policy="ParentOnly">
                     <Authorized>
-                        <li class="nav-item">
-                            <NavLink class="nav-link" href="tonies">
-                                <i class="bi bi-music-note-list"></i>
-                                <span>My Tonies</span>
-                            </NavLink>
-                        </li>
-                        <li class="nav-item">
-                            <NavLink class="nav-link" href="tonies/uploads"><i class="bi bi-clock-history"></i> Upload History</NavLink>
-                        </li>
-                        <li class="nav-item">
-                            <NavLink class="nav-link" href="library">
-                                <i class="bi bi-collection-play"></i>
-                                <span>Media Library</span>
-                            </NavLink>
-                        </li>
-                        <li class="nav-item">
-                            <NavLink class="nav-link" href="library/podcasts">
-                                <i class="bi bi-broadcast"></i>
-                                <span>My Podcasts</span>
-                            </NavLink>
-                        </li>
+                        <li class="nav-item"><NavLink class="nav-link" href="/" Match="NavLinkMatch.All">Home</NavLink></li>
+                        <li class="nav-item"><NavLink class="nav-link" href="albums">Albums</NavLink></li>
+                        <li class="nav-item"><NavLink class="nav-link" href="tonies" Match="NavLinkMatch.All">My Tonies</NavLink></li>
+                        <li class="nav-item"><NavLink class="nav-link" href="family">Family</NavLink></li>
+                        <li class="nav-item"><NavLink class="nav-link" href="library/add">Add audio</NavLink></li>
                         <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
-                                <i class="bi bi-plus-circle"></i>
-                                <span>Import Audio</span>
-                            </a>
+                            <button class="nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">Library &amp; activity</button>
                             <ul class="dropdown-menu">
-                                <li>
-                                    <NavLink class="dropdown-item" href="library/import/youtube">
-                                        <i class="bi bi-youtube text-danger"></i> YouTube
-                                    </NavLink>
-                                </li>
-                                <li>
-                                    <NavLink class="dropdown-item" href="library/import/podcast">
-                                        <i class="bi bi-broadcast text-info"></i> Podcast RSS
-                                    </NavLink>
-                                </li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li>
-                                    <NavLink class="dropdown-item" href="library/upload">
-                                        <i class="bi bi-upload text-success"></i> Upload File
-                                    </NavLink>
-                                </li>
-                            </ul>
-                        </li>
-                        <li class="nav-item dropdown">
-                            <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
-                                <i class="bi bi-gear"></i>
-                                <span>Settings</span>
-                            </a>
-                            <ul class="dropdown-menu">
-                                <li>
-                                    <NavLink class="dropdown-item" href="tonies/add-account">
-                                        <i class="bi bi-link-45deg"></i> Add Tonie Account
-                                    </NavLink>
-                                </li>
-                                <li>
-                                    <NavLink class="dropdown-item" href="tonies/accounts">
-                                        <i class="bi bi-person-lines-fill"></i> Manage Accounts
-                                    </NavLink>
-                                </li>
-                                <li><hr class="dropdown-divider"></li>
-                                <li>
-                                    <NavLink class="dropdown-item" href="storage/settings">
-                                        <i class="bi bi-hdd"></i> Storage Settings
-                                    </NavLink>
-                                </li>
+                                <li><NavLink class="dropdown-item" href="library" Match="NavLinkMatch.All">All tracks</NavLink></li>
+                                <li><NavLink class="dropdown-item" href="library/podcasts">My podcasts</NavLink></li>
+                                <li><NavLink class="dropdown-item" href="tonies/uploads">Upload history</NavLink></li>
                             </ul>
                         </li>
                     </Authorized>
                 </AuthorizeView>
-
+                <AuthorizeView Policy="ChildListening"><Authorized><li class="nav-item"><a class="nav-link" href="/">Your albums</a></li></Authorized></AuthorizeView>
             </ul>
-            <ul class="navbar-nav ms-auto mb-2 mb-lg-0">
-                <li class="nav-item dropdown">
-                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown">
-                        <i class="bi bi-stack"></i>
-                        <span>Account</span>
-                        </a>
-                        <ul class="dropdown-menu dropdown-menu-end text-nowrap px-2 m-2">
-
-                        <AuthorizeView>
-                            <Authorized>
-                                <div class="nav-item px-3">
-                                    <NavLink class="nav-link" href="Account/Manage">
-                                        <span class="bi bi-person-fill-nav-menu" aria-hidden="true"></span> @context.User.Identity?.Name
-                                    </NavLink>
-                                </div>
-                                <div class="nav-item px-3">
-                                    <form action="Account/Logout" method="post">
-                                        <AntiforgeryToken />
-                                        <input type="hidden" name="ReturnUrl" value="" />
-                                        <button type="submit" class="nav-link">
-                                            <span class="bi bi-arrow-bar-left-nav-menu" aria-hidden="true"></span> Logout
-                                        </button>
-                                    </form>
-                                </div>
-                            </Authorized>
-                            <NotAuthorized>
-                                <div class="nav-item px-3">
-                                    <NavLink class="nav-link" href="Account/Register">
-                                        <span class="bi bi-person-nav-menu" aria-hidden="true"></span> Register
-                                    </NavLink>
-                                </div>
-                                <div class="nav-item px-3">
-                                    <NavLink class="nav-link" href="Account/Login">
-                                        <span class="bi bi-person-badge-nav-menu" aria-hidden="true"></span> Login
-                                    </NavLink>
-                                </div>
-                            </NotAuthorized>
+            <ul class="navbar-nav">
+                <AuthorizeView Policy="ParentOnly">
+                    <Authorized>
+                        <li class="nav-item dropdown">
+                            <button class="nav-link dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bi bi-gear me-1" aria-hidden="true"></i>Settings</button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li><NavLink class="dropdown-item" href="family/manage">Family &amp; credits</NavLink></li>
+                                <li><NavLink class="dropdown-item" href="tonies/accounts">Linked Tonie accounts</NavLink></li>
+                                <li><NavLink class="dropdown-item" href="tonies/add-account">Link another account</NavLink></li>
+                                <li><NavLink class="dropdown-item" href="storage/settings">Storage</NavLink></li>
+                                <li><hr class="dropdown-divider" /></li>
+                                <li><NavLink class="dropdown-item" href="Account/Manage">Your account</NavLink></li>
+                                <li><form action="Account/Logout" method="post"><AntiforgeryToken /><input type="hidden" name="ReturnUrl" value="" /><button class="dropdown-item" type="submit">Sign out</button></form></li>
+                            </ul>
+                        </li>
+                    </Authorized>
+                    <NotAuthorized>
+                        <AuthorizeView Context="listenerContext">
+                        <Authorized><li class="nav-item"><a class="nav-link" href="/Account/Login?ReturnUrl=%2Ffamily">Parent sign in</a></li></Authorized>
+                        <NotAuthorized>
+                        <li class="nav-item"><NavLink class="nav-link" href="Account/Login">Sign in</NavLink></li>
+                        <li class="nav-item"><NavLink class="nav-link" href="Account/Register">Get started</NavLink></li>
+                        </NotAuthorized>
                         </AuthorizeView>
-
-                        </ul>
-
-                </li>
-
-</ul>
+                    </NotAuthorized>
+                </AuthorizeView>
+            </ul>
         </div>
     </div>
-
 </nav>

@@ -1,213 +1,83 @@
-﻿@page "/"
-@using Microsoft.AspNetCore.Components.Authorization
-@inject AuthenticationStateProvider AuthStateProvider
-@inject NavigationManager Navigation
+@page "/"
+@using BoxieHub.Services
+@using BoxieHub.Services.Albums
+@using BoxieHub.Components.Shared
+@inject AuthenticationStateProvider Authentication
+@inject IAlbumService Albums
+@inject IMediaLibraryService Library
+@inject ILogger<Home> Logger
 
-<PageTitle>BoxieHub - Your Personal Audio Library for Tonies</PageTitle>
-
-<div class="pageStyle">
-    <!-- Hero Section -->
-    <div class="hero-section">
-        <div class="container-xxl">
-            <div class="row align-items-center py-5">
-                <div class="col-lg-6 order-last order-lg-first">
-                    <div class="hero-content">
-                        <h1 class="hero-title mb-4">
-                            <i class="bi bi-box text-primary"></i> BoxieHub
-                        </h1>
-                        <p class="hero-subtitle mb-4">
-                            Transform your Tonies experience with smart audio management
-                        </p>
-                        <p class="lead text-muted mb-4">
-                            Import from YouTube, podcasts, or upload your own audio. 
-                            Organize your media library and seamlessly upload to your Tonies.
-                        </p>
-                        <div class="d-flex gap-3 flex-wrap">
-                            <AuthorizeView>
-                                <Authorized>
-                                    <a href="/library" class="btn btn-primary btn-lg">
-                                        <i class="bi bi-collection-play"></i> Go to Library
-                                    </a>
-                                    <a href="/tonies" class="btn btn-outline-primary btn-lg">
-                                        <i class="bi bi-music-note-list"></i> My Tonies
-                                    </a>
-                                </Authorized>
-                                <NotAuthorized>
-                                    <a href="/Account/Register" class="btn btn-primary btn-lg">
-                                        <i class="bi bi-person-plus"></i> Get Started Free
-                                    </a>
-                                    <a href="/Account/Login" class="btn btn-outline-primary btn-lg">
-                                        <i class="bi bi-box-arrow-in-right"></i> Sign In
-                                    </a>
-                                </NotAuthorized>
-                            </AuthorizeView>
-                        </div>
+<PageTitle>BoxieHub — A little story goes a long way</PageTitle>
+<div class="workflow-page home-page">
+    <AuthorizeView Policy="ParentOnly">
+        <Authorized>
+            <header class="home-hero row g-4 align-items-center">
+                <div class="col-lg-7">
+                    <p class="eyebrow">Your family’s listening room</p>
+                    <h1>What’s their next<br /><em>little adventure?</em></h1>
+                    <p class="home-intro">A bedtime favourite. A kitchen disco. A story for the road. Choose an album and bring it to their Tonie.</p>
+                    <div class="d-grid d-sm-flex gap-2"><a class="btn btn-primary btn-lg" href="/albums">Find an album <i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></a><a class="btn btn-outline-primary btn-lg" href="/library/add"><i class="bi bi-plus-lg me-2" aria-hidden="true"></i>Add audio</a></div>
+                </div>
+                <div class="col-lg-5"><div class="home-listening-card"><span class="home-icon"><i class="bi bi-headphones" aria-hidden="true"></i></span><p class="eyebrow mt-3">Made for little listeners</p><h2>Their favourites.<br />Their own space.</h2><p>Pick an avatar to see the albums and Tonies chosen just for them.</p><a href="/family" class="btn btn-light">Who’s listening? <i class="bi bi-arrow-right ms-2" aria-hidden="true"></i></a></div></div>
+            </header>
+            <section class="home-shortcuts row g-3" aria-label="Quick actions">
+                <div class="col-6 col-md-3"><a href="/tonies" class="home-shortcut"><i class="bi bi-box-seam" aria-hidden="true"></i><span>My Tonies<small>See what’s playing</small></span></a></div>
+                <div class="col-6 col-md-3"><a href="/albums/new" class="home-shortcut"><i class="bi bi-disc" aria-hidden="true"></i><span>Make an album<small>Put favourites together</small></span></a></div>
+                <div class="col-6 col-md-3"><a href="/library/podcasts" class="home-shortcut"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Podcasts<small>Find the next episode</small></span></a></div>
+                <div class="col-6 col-md-3"><a href="/tonies/uploads" class="home-shortcut"><i class="bi bi-clock-history" aria-hidden="true"></i><span>Activity<small>Follow your uploads</small></span></a></div>
+            </section>
+            <section class="home-section" aria-labelledby="home-albums">
+                <div class="d-flex justify-content-between align-items-center gap-3 mb-3"><div><p class="eyebrow">Your collection</p><h2 id="home-albums">Ready for another listen</h2></div><a href="/albums" class="home-text-link">All albums <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div>
+                @if (loadFailed)
+                { <div class="alert alert-warning" role="status">Your collection couldn’t load. <a href="/albums">Open albums to try again.</a></div> }
+                else if (recentAlbums.Count > 0)
+                {
+                    <div class="row g-3">
+                        @foreach (var album in recentAlbums)
+                        {
+                            <div class="col-6 col-md-3"><a class="home-album" href="/albums/@album.Id"><AlbumArtwork Url="@covers.GetValueOrDefault(album.Id)" Title="@album.Title" /><h3>@album.Title</h3><p>@album.Tracks.Count tracks · @Math.Ceiling(album.Tracks.Sum(t => t.MediaLibraryItem.DurationSeconds) / 60) min</p></a></div>
+                        }
                     </div>
-                </div>
-                <div class="col-lg-6 text-center mb-5 mb-lg-0">
-                    <div class="hero-image">
-                        <i class="bi bi-box hero-icon text-primary"></i>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Features Section -->
-    <div class="features-section py-5 bg-light">
-        <div class="container-xxl">
-            <div class="text-center mb-5">
-                <h2 class="section-title">Everything You Need for Your Tonies</h2>
-                <p class="text-muted">Powerful features to manage and organize your audio content</p>
-            </div>
-            <div class="row g-4">
-                <div class="col-md-6 col-lg-4">
-                    <div class="feature-card">
-                        <div class="feature-icon bg-danger">
-                            <i class="bi bi-youtube"></i>
-                        </div>
-                        <h3>YouTube Import</h3>
-                        <p>Import audio from any YouTube video or entire playlists. Perfect for songs, stories, and educational content.</p>
-                    </div>
-                </div>
-                <div class="col-md-6 col-lg-4">
-                    <div class="feature-card">
-                        <div class="feature-icon bg-info">
-                            <i class="bi bi-broadcast"></i>
-                        </div>
-                        <h3>Podcast Management</h3>
-                        <p>Subscribe to your favorite podcasts with RSS feeds. Track episodes and import them directly to your library.</p>
-                    </div>
-                </div>
-                <div class="col-md-6 col-lg-4">
-                    <div class="feature-card">
-                        <div class="feature-icon bg-success">
-                            <i class="bi bi-upload"></i>
-                        </div>
-                        <h3>File Upload</h3>
-                        <p>Upload your own audio files in various formats. Organize personal recordings, music, and more.</p>
-                    </div>
-                </div>
-                <div class="col-md-6 col-lg-4">
-                    <div class="feature-card">
-                        <div class="feature-icon bg-primary">
-                            <i class="bi bi-collection-play"></i>
-                        </div>
-                        <h3>Media Library</h3>
-                        <p>Centralized library with smart organization. Edit metadata, manage categories, and search with ease.</p>
-                    </div>
-                </div>
-                <div class="col-md-6 col-lg-4">
-                    <div class="feature-card">
-                        <div class="feature-icon bg-warning">
-                            <i class="bi bi-music-note-list"></i>
-                        </div>
-                        <h3>Tonie Integration</h3>
-                        <p>Seamlessly upload audio to your Creative-Tonies. Manage multiple accounts and households in one place.</p>
-                    </div>
-                </div>
-                <div class="col-md-6 col-lg-4">
-                    <div class="feature-card">
-                        <div class="feature-icon bg-secondary">
-                            <i class="bi bi-hdd"></i>
-                        </div>
-                        <h3>Flexible Storage</h3>
-                        <p>Choose between local database storage or AWS S3. Scale as your library grows with your needs.</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- How It Works Section -->
-    <div class="how-it-works-section py-5">
-        <div class="container-xxl">
-            <div class="text-center mb-5">
-                <h2 class="section-title">How It Works</h2>
-                <p class="text-muted">Get started in minutes</p>
-            </div>
-            <div class="row g-4">
-                <div class="col-md-3">
-                    <div class="step-card">
-                        <div class="step-number">1</div>
-                        <h4>Import Audio</h4>
-                        <p>From YouTube, podcasts, or upload your own files</p>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="step-card">
-                        <div class="step-number">2</div>
-                        <h4>Organize Library</h4>
-                        <p>Edit metadata, categorize, and manage your content</p>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="step-card">
-                        <div class="step-number">3</div>
-                        <h4>Connect Tonies</h4>
-                        <p>Link your Tonie account and select your Creative-Tonies</p>
-                    </div>
-                </div>
-                <div class="col-md-3">
-                    <div class="step-card">
-                        <div class="step-number">4</div>
-                        <h4>Upload & Enjoy</h4>
-                        <p>Send audio to your Tonies with one click</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Tech Stack Section -->
-    <div class="tech-section py-5 bg-light">
-        <div class="container-xxl">
-            <div class="text-center mb-4">
-                <h2 class="section-title">Built with Modern Technology</h2>
-                <p class="text-muted">Powered by .NET 8 and Blazor</p>
-            </div>
-            <div class="d-flex justify-content-center gap-4 flex-wrap tech-icons">
-                <div class="tech-item" title="C#">
-                    <i class="devicons devicon-csharp-plain colored"></i>
-                    <span>C#</span>
-                </div>
-                <div class="tech-item" title=".NET">
-                    <i class="devicons devicon-dotnetcore-plain colored"></i>
-                    <span>.NET 8</span>
-                </div>
-                <div class="tech-item" title="Bootstrap">
-                    <i class="devicons devicon-bootstrap-plain colored"></i>
-                    <span>Bootstrap</span>
-                </div>
-                <div class="tech-item" title="PostgreSQL">
-                    <i class="devicons devicon-postgresql-plain colored"></i>
-                    <span>PostgreSQL</span>
-                </div>
-                <div class="tech-item" title="AWS">
-                    <i class="devicons devicon-amazonwebservices-plain-wordmark colored"></i>
-                    <span>AWS S3</span>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- CTA Section -->
-    <div class="cta-section py-5">
-        <div class="container-xxl text-center">
-            <h2 class="mb-4">Ready to Enhance Your Tonies Experience?</h2>
-            <p class="lead text-muted mb-4">Join BoxieHub today and take control of your audio library</p>
-            <AuthorizeView>
-                <NotAuthorized>
-                    <a href="/Account/Register" class="btn btn-primary btn-lg">
-                        <i class="bi bi-rocket-takeoff"></i> Get Started Now
-                    </a>
-                </NotAuthorized>
-                <Authorized>
-                    <a href="/library" class="btn btn-primary btn-lg">
-                        <i class="bi bi-collection-play"></i> Go to Your Library
-                    </a>
-                </Authorized>
-            </AuthorizeView>
-        </div>
-    </div>
+                }
+                else
+                {
+                    <div class="home-start row g-3 align-items-center"><div class="col-md-8"><span class="home-icon"><i class="bi bi-music-note-beamed" aria-hidden="true"></i></span><h3>Your first album starts with a favourite.</h3><p>Add a recording, a song, or a podcast episode. Give it a cover and a track order, then choose a Tonie.</p></div><div class="col-md-4 d-grid"><a href="/library/add" class="btn btn-primary">Add your first audio</a><a href="/albums/import" class="btn btn-link mt-1">Already have album folders?</a></div></div>
+                }
+            </section>
+            <section class="home-section row g-4" aria-label="Your library and listening guide">
+                <div class="col-md-5"><div class="home-library-panel h-100"><p class="eyebrow">A library that grows with them</p><h2>Keep the good stuff.</h2><p>Save audio once and use it in as many albums as you like.</p>@if (stats is not null) { <p class="home-library-stat"><strong>@stats.TotalItems</strong> tracks <span>· @stats.FormattedTotalDuration of listening</span></p> }<a href="/library" class="home-text-link">Open your library <i class="bi bi-arrow-right" aria-hidden="true"></i></a></div></div>
+                <div class="col-md-7"><div class="workflow-panel h-100"><p class="eyebrow">From favourite to Tonie</p><h2>Three small steps. Lots of listening.</h2><ol class="home-guide"><li><span>1</span><div><a href="/library/add">Bring your audio</a><p>Files, album folders, YouTube, and podcasts.</p></div></li><li><span>2</span><div><a href="/albums/new">Build an album</a><p>Choose a cover and put every track in order.</p></div></li><li><span>3</span><div><a href="/albums">Choose a Tonie</a><p>Review the space and chapters before you send.</p></div></li></ol><a href="/tonies/accounts" class="small">Manage linked Tonie accounts</a></div></div>
+            </section>
+        </Authorized>
+        <NotAuthorized>
+            <header class="home-hero row g-4 align-items-center"><div class="col-lg-7"><p class="eyebrow">Stories, songs &amp; little adventures</p><h1>A little story<br />goes <em>a long way.</em></h1><p class="home-intro">Make room for their favourites. Collect audio, create beautiful albums, and send them to your Creative Tonies.</p><div class="d-grid d-sm-flex gap-2"><a class="btn btn-primary btn-lg" href="/Account/Register">Create your listening room</a><a class="btn btn-outline-primary btn-lg" href="/Account/Login">Sign in</a></div></div><div class="col-lg-5"><div class="home-listening-card"><span class="home-icon"><i class="bi bi-stars" aria-hidden="true"></i></span><p class="eyebrow mt-3">One place for every favourite</p><h2>Bedtime stories.<br />Big singalongs.<br />“Again, please!”</h2><p>A family audio library made for everyday adventures.</p></div></div></header>
+            <section class="home-section row g-3" aria-label="How BoxieHub works">
+                <div class="col-md-4"><div class="home-start h-100"><span class="home-icon"><i class="bi bi-folder2-open" aria-hidden="true"></i></span><h2>Bring what they love</h2><p>Upload audio or album folders. Find YouTube audio and podcast episodes.</p></div></div>
+                <div class="col-md-4"><div class="home-start h-100"><span class="home-icon"><i class="bi bi-disc" aria-hidden="true"></i></span><h2>Make it their own</h2><p>Picture-led albums, ordered tracks, and a space for each listener.</p></div></div>
+                <div class="col-md-4"><div class="home-start h-100"><span class="home-icon"><i class="bi bi-box-seam" aria-hidden="true"></i></span><h2>Ready for their Tonie</h2><p>Choose a Creative Tonie, review the chapters, and follow the upload.</p></div></div>
+            </section>
+        </NotAuthorized>
+    </AuthorizeView>
 </div>
+
+@code {
+    private List<Album> recentAlbums = [];
+    private readonly Dictionary<int, string?> covers = [];
+    private LibraryStatsDto? stats;
+    private bool loadFailed;
+    protected override async Task OnInitializedAsync()
+    {
+        var user = (await Authentication.GetAuthenticationStateAsync()).User;
+        if (user.Identity?.IsAuthenticated != true || user.HasClaim(c => c.Type == BoxieHub.Services.Family.FamilyAuthorization.ProfileClaim)) return;
+        var userId = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userId)) return;
+        try
+        {
+            recentAlbums = (await Albums.GetAlbumsAsync(userId, familyVisible: true))
+                .Where(a => a.Tracks.Count > 0).OrderByDescending(a => a.Created).Take(4).ToList();
+            foreach (var album in recentAlbums) covers[album.Id] = await Albums.GetCoverUrlAsync(userId, album.Id);
+            stats = await Library.GetLibraryStatsAsync(userId);
+        }
+        catch (Exception ex) { Logger.LogWarning(ex, "Home collection could not load"); loadFailed = true; }
+    }
+}

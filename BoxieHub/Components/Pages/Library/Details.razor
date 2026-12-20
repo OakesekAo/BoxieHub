@@ -17,7 +17,8 @@
 
 <PageTitle>@(item?.Title ?? "Library Item") - BoxieHub</PageTitle>
 
-<div class="container mt-4">
+<div class="workflow-page">
+    <BoxieHub.Components.Shared.LibraryWorkflowNav />
     @if (isLoading)
     {
         <div class="text-center py-5">
@@ -363,7 +364,7 @@
                                     <div class="flex-grow-1">
                                         <h6 class="mb-1">@tonie.Name</h6>
                                         <small class="text-muted">
-                                            <i class="bi bi-music-note"></i> @tonie.ChaptersPresent chapters ·
+                                            <i class="bi bi-music-note"></i> @tonie.ChaptersPresent chapters Â·
                                             <i class="bi bi-clock"></i> @FormatDuration(tonie.SecondsPresent)
                                         </small>
                                         <div class="progress mt-1" style="height: 4px;">

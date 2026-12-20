@@ -265,6 +265,7 @@ public class TonieService : ITonieService
         string chapterTitle,
         CancellationToken ct = default)
     {
+        using var mutation = await TonieMutationGate.EnterAsync(householdId, tonieId, ct);
         var credentials = await GetUserCredentialsAsync(userId);
 
         try
@@ -322,6 +323,7 @@ public class TonieService : ITonieService
         string chapterId,
         CancellationToken ct = default)
     {
+        using var mutation = await TonieMutationGate.EnterAsync(householdId, tonieId, ct);
         var credentials = await GetUserCredentialsAsync(userId);
 
         try
@@ -390,20 +392,29 @@ public class TonieService : ITonieService
         List<ChapterDto> newChapterOrder,
         CancellationToken ct = default)
     {
+        using var mutation = await TonieMutationGate.EnterAsync(householdId, tonieId, ct);
         var credentials = await GetUserCredentialsAsync(userId);
 
         try
         {
             _logger.LogInformation("Reordering {Count} chapters for Tonie {TonieId}", newChapterOrder.Count, tonieId);
 
-            // Call API to update chapter order
+            // The editor may have waited behind an album upload. Reorder only
+            // the latest cloud objects, and never remove chapters added meanwhile.
+            var current = await GetCreativeTonieDetailsAsync(userId, householdId, tonieId, true, ct);
+            var chapters = current.Chapters ?? [];
+            if (newChapterOrder.Count != chapters.Count ||
+                newChapterOrder.Select(c => c.Id).Distinct().Count() != chapters.Count ||
+                newChapterOrder.Any(c => chapters.All(existing => existing.Id != c.Id)))
+                throw new WorkflowException("The Tonie's chapters changed. Refresh before reordering.");
+            var ordered = newChapterOrder.Select(c => chapters.Single(existing => existing.Id == c.Id)).ToList();
             await _boxieCloudClient.PatchCreativeTonieAsync(
                 credentials.Username,
                 credentials.Password,
                 householdId,
                 tonieId,
-                tonieName,
-                newChapterOrder,
+                current.Name,
+                ordered,
                 ct);
 
             _logger.LogInformation("Successfully reordered chapters for Tonie {TonieId}", tonieId);
@@ -426,6 +437,7 @@ public class TonieService : ITonieService
         string newTitle,
         CancellationToken ct = default)
     {
+        using var mutation = await TonieMutationGate.EnterAsync(householdId, tonieId, ct);
         var credentials = await GetUserCredentialsAsync(userId);
 
         try

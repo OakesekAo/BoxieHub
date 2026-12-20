@@ -21,13 +21,15 @@ public class AudioAnalysisService : IAudioAnalysisService
 
     public async Task<float?> GetActualDurationAsync(Stream audioStream, string contentType, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
+        MemoryStream? buffered = null;
         try
         {
             // TagLib requires seekable stream
             if (!audioStream.CanSeek)
             {
                 _logger.LogWarning("Audio stream is not seekable, copying to MemoryStream");
-                var ms = new MemoryStream();
+                var ms = buffered = new MemoryStream();
                 await audioStream.CopyToAsync(ms, ct);
                 ms.Position = 0;
                 audioStream = ms;
@@ -55,11 +57,13 @@ public class AudioAnalysisService : IAudioAnalysisService
             _logger.LogWarning("Could not determine audio duration from file properties");
             return null;
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error analyzing audio duration for content type: {ContentType}", contentType);
             return null;
         }
+        finally { buffered?.Dispose(); }
     }
 
     public async Task<AudioValidationResult> ValidateForTonieAsync(Stream audioStream, string contentType, CancellationToken ct = default)

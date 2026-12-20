@@ -25,41 +25,31 @@ public class AudioAnalysisServiceTests
     #region GetActualDurationAsync Tests
 
     [Test]
-    [Ignore("Requires real MP3 file - TagLibSharp cannot parse minimal/fake MP3 headers. " +
-            "See test-assets/README.md for instructions on generating test files.")]
     public async Task GetActualDurationAsync_WithValidMP3_ReturnsCorrectDuration()
     {
-        // Arrange - Create a simple MP3 file in memory
-        // Note: This is a minimal MP3 header for testing
-        // KNOWN ISSUE: TagLibSharp requires a valid MP3 file with proper frame headers
-        // This test uses a fake header that will fail. Use real MP3 files for proper testing.
-        var mp3Data = CreateMinimalMP3File(duration: 30.0f);
-        var stream = new MemoryStream(mp3Data);
+        var mp3Data = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Browser", "fixtures", "chime.mp3"));
+        using var stream = new MemoryStream(mp3Data);
 
         // Act
         var duration = await _service.GetActualDurationAsync(stream, "audio/mpeg");
 
         // Assert
         Assert.That(duration, Is.Not.Null);
-        Assert.That(duration.Value, Is.GreaterThan(0));
-        // TagLib might not parse our minimal file perfectly, so just check it returns something
+        Assert.That(duration!.Value, Is.EqualTo(1).Within(.2));
     }
 
     [Test]
-    [Ignore("Requires real MP3 file - TagLibSharp cannot parse minimal/fake MP3 headers. " +
-            "See test-assets/README.md for instructions on generating test files.")]
     public async Task GetActualDurationAsync_WithNonSeekableStream_CopiesAndProcesses()
     {
-        // Arrange
-        // KNOWN ISSUE: Even after copying to seekable MemoryStream, TagLibSharp needs valid MP3 data
-        var mp3Data = CreateMinimalMP3File(duration: 45.0f);
-        var nonSeekableStream = new NonSeekableMemoryStream(mp3Data);
+        var mp3Data = await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "Browser", "fixtures", "chime.mp3"));
+        using var nonSeekableStream = new NonSeekableMemoryStream(mp3Data);
 
         // Act
         var duration = await _service.GetActualDurationAsync(nonSeekableStream, "audio/mpeg");
 
         // Assert - Should handle non-seekable stream by copying to MemoryStream
         Assert.That(duration, Is.Not.Null);
+        Assert.That(duration!.Value, Is.EqualTo(1).Within(.2));
     }
 
     [Test]

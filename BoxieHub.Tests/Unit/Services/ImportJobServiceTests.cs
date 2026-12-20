@@ -39,7 +39,7 @@ public class ImportJobServiceTests : IDisposable
             _mockDbContextFactory.Object,
             _mockYouTubeService.Object,
             _mockPodcastService.Object,
-            _mockLogger.Object);
+            _mockLogger.Object, new ImportJobCancellation());
     }
 
     [Fact]

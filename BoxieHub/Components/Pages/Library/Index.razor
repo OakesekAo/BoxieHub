@@ -11,16 +11,18 @@
 
 <PageTitle>Media Library - BoxieHub</PageTitle>
 
-<div class="container mt-4">
+<div class="workflow-page">
+    <nav class="workflow-tabs" aria-label="Library"><a href="/albums">Albums</a><a class="active" href="/library">All tracks</a><a href="/library/podcasts">Podcasts</a></nav>
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <h2><i class="bi bi-collection-play"></i> My Media Library</h2>
             <p class="text-muted">Manage your audio files and reuse them across multiple Tonies</p>
         </div>
         <div>
-            <a href="/library/upload" class="btn btn-primary">
-                <i class="bi bi-upload"></i> Add to Library
+            <a href="/library/add" class="btn btn-primary">
+                <i class="bi bi-plus-circle"></i> Add audio
             </a>
+            <a href="/albums/new" class="btn btn-outline-primary">Create album</a>
         </div>
     </div>
 

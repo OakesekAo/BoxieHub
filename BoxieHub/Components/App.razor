@@ -17,6 +17,7 @@
     <!-- Custom CSS-->
     <link rel="stylesheet" href="css/app.css" />
     <link rel="stylesheet" href="css/themes.css" />
+    <link rel="stylesheet" href="css/workflows.css" />
     <link rel="stylesheet" href="BoxieHub.styles.css" />
 
     <!-- Favicon -->
@@ -26,11 +27,33 @@
 
 <body data-cf-theme="code magic">
     <Routes />
+    <BoxieHub.Components.Shared.SessionGuard />
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/js/bootstrap.bundle.min.js" integrity="sha384-k6d4wzSIapyDyv1kpU366/PK5hCdSbCRGRCMv+eplOQJWyd1fbcAu9OCUj5zNLiq" crossorigin="anonymous"></script>
     <script>
         window.setTheme = (theme) => {
             document.querySelector('[data-cf-theme]').setAttribute('data-cf-theme', theme);
         }
+        window.boxieFolderPaths = (id) => Array.from(document.getElementById(id).files).map(file => file.webkitRelativePath || file.name);
+        window.boxieAudioFileDuration = (id) => new Promise((resolve) => {
+            const file = document.getElementById(id)?.files?.[0];
+            if (!file) { resolve(0); return; }
+            const audio = document.createElement('audio');
+            const url = URL.createObjectURL(file);
+            let timer;
+            const finish = (duration) => {
+                clearTimeout(timer);
+                audio.onloadedmetadata = audio.onerror = null;
+                audio.removeAttribute('src');
+                audio.load();
+                URL.revokeObjectURL(url);
+                resolve(Number.isFinite(duration) && duration > 0 ? duration : 0);
+            };
+            audio.preload = 'metadata';
+            audio.onloadedmetadata = () => finish(audio.duration);
+            audio.onerror = () => finish(0);
+            timer = setTimeout(() => finish(0), 8000);
+            audio.src = url;
+        });
 
         // Get audio file duration in seconds
         window.getAudioDuration = function(fileBytes, contentType) {

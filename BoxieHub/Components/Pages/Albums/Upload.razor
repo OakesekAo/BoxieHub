@@ -1,0 +1,107 @@
+@page "/albums/{Id:int}/upload"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Policy = FamilyAuthorization.ListeningPolicy)]
+@inherits BoxieHub.Components.Shared.FamilyPageBase
+@using BoxieHub.Models.BoxieCloud
+@using BoxieHub.Services
+@using BoxieHub.Services.Albums
+@using BoxieHub.Services.Family
+@using BoxieHub.Components.Shared
+@inject IAlbumService Albums
+@inject IAlbumUploadService Uploads
+@inject ITonieService Tonies
+@inject IFamilyService Family
+@inject NavigationManager Navigation
+
+<PageTitle>Choose a Tonie - BoxieHub</PageTitle>
+<div class="workflow-page">
+    <p><a href="@(Profile.HasValue ? $"/family/{Profile}" : $"/albums/{Id}")">← Back to album browsing</a></p>
+    <ol class="workflow-steps" aria-label="Upload steps"><li class="done">1. Album</li><li class="@(preview == null ? "current" : "done")">2. Tonie</li><li class="@(preview != null ? "current" : "")">3. Review &amp; upload</li></ol>
+    <WorkflowFeedback Error="@Error" Loading="@Loading" />
+    @if (album != null && !Loading)
+    {
+        @if (preview == null)
+        {
+            <header class="workflow-heading"><div><p class="eyebrow">@album.Title</p><h1>Who gets this adventure?</h1><p>Choose a Tonie, then decide how to add the album.</p></div></header>
+            <div class="artwork-grid tonie-picker">
+                @foreach (var tonie in available)
+                {
+                    <button class="artwork-card @(selected?.Id == tonie.Id && selected?.HouseholdId == tonie.HouseholdId ? "selected" : "")" aria-pressed="@(selected?.Id == tonie.Id && selected?.HouseholdId == tonie.HouseholdId)" disabled="@Busy" @onclick="() => selected = tonie">
+                        <AlbumArtwork Url="@tonie.ImageUrl" Title="@tonie.Name" /><h2>@tonie.Name</h2><p>@Math.Floor(tonie.SecondsRemaining / 60) min free · @tonie.ChaptersPresent chapters</p>
+                    </button>
+                }
+            </div>
+            @if (available.Count == 0) { <div class="workflow-empty"><h2>No Tonies available</h2><p>@(Profile.HasValue ? "Ask a parent to assign a Tonie to this profile." : "Link an account and refresh your Tonies to get started.")</p><a href="@(Profile.HasValue ? "/family/manage" : "/tonies")">Manage Tonies →</a></div> }
+            <fieldset class="workflow-panel mt-4"><legend>What should happen to the current chapters?</legend>
+                <label class="upload-choice"><input type="radio" name="upload-mode" checked="@(mode == AlbumUploadMode.Append)" @onchange="() => mode = AlbumUploadMode.Append" /><span><strong>Add to the end</strong><small>Keep existing chapters and append this album in order.</small></span></label>
+                <label class="upload-choice"><input type="radio" name="upload-mode" checked="@(mode == AlbumUploadMode.Replace)" @onchange="() => mode = AlbumUploadMode.Replace" /><span><strong>Replace all chapters</strong><small>Remove the Tonie's current chapters and use this album instead.</small></span></label>
+            </fieldset>
+            <button class="btn btn-primary btn-lg" disabled="@(Busy || selected == null || mode == null)" @onclick="Review">@(Busy ? "Checking Tonie…" : "Review upload →")</button>
+        }
+        else
+        {
+            <header class="workflow-heading"><div><p class="eyebrow">One last look</p><h1>Ready for @preview.Tonie.Name?</h1><p>No chapters change until you confirm below.</p></div></header>
+            <div class="upload-pictures"><div><AlbumArtwork Url="@cover" Title="@album.Title" /><h2>@album.Title</h2></div><span aria-hidden="true">→</span><div><AlbumArtwork Url="@preview.Tonie.ImageUrl" Title="@preview.Tonie.Name" /><h2>@preview.Tonie.Name</h2></div></div>
+            <section class="workflow-panel">
+                <h2>@(preview.Mode == AlbumUploadMode.Append ? "Add this album to the end" : "Replace all current chapters")</h2>
+                <p>@preview.TotalChapters chapters · @Math.Ceiling(preview.TotalSeconds / 60) minutes after upload</p>
+                <ol class="track-list">@foreach (var track in album.Tracks.OrderBy(t => t.Position)) { <li><div>@track.MediaLibraryItem.Title<small>@track.MediaLibraryItem.FormattedDuration</small></div></li> }</ol>
+                @if (preview.Mode == AlbumUploadMode.Replace)
+                {
+                    <div class="alert alert-warning"><strong>@preview.Tonie.ChaptersPresent existing chapters will be removed from this Tonie.</strong><p>Your library files are kept.</p>
+                        <details><summary>Chapters being replaced</summary><ul>@foreach (var chapter in preview.Tonie.Chapters ?? []) { <li>@chapter.Title</li> }</ul></details>
+                    </div>
+                    <label class="form-check mb-3"><input class="form-check-input" type="checkbox" @bind="replaceConfirmed" /> I want to replace all current chapters on @preview.Tonie.Name.</label>
+                }
+                <div class="workflow-actions"><button class="btn btn-primary btn-lg" disabled="@(Busy || (preview.Mode == AlbumUploadMode.Replace && !replaceConfirmed))" @onclick="Confirm">@(Busy ? "Starting…" : "Confirm & upload album")</button><button class="btn btn-outline-secondary" disabled="@Busy" @onclick="() => { preview = null; replaceConfirmed = false; }">Change selection</button></div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+    [SupplyParameterFromQuery] public int? Profile { get; set; }
+    private Album? album;
+    private string? cover;
+    private List<CreativeTonieDto> available = [];
+    private CreativeTonieDto? selected;
+    private AlbumUploadMode? mode;
+    private AlbumUploadPreview? preview;
+    private bool replaceConfirmed;
+    private Guid requestId = Guid.NewGuid();
+    protected override async Task LoadAsync()
+    {
+        if (ListeningProfileId.HasValue)
+        {
+            if (Profile.HasValue) RequireListeningProfile(Profile.Value);
+            Profile = ListeningProfileId;
+            if ((await Albums.GetAlbumsAsync(UserId, true)).All(a => a.Id != Id))
+                throw new BoxieHub.Services.WorkflowException("Album not available to this listener.");
+        }
+        album = await Albums.GetAlbumAsync(UserId, Id);
+        cover = await Albums.GetCoverUrlAsync(UserId, Id);
+        var (list, _) = await Tonies.GetUserCreativeTonieAsync(UserId);
+        available = list;
+        if (Profile.HasValue)
+        {
+            var profile = (await Family.GetProfilesAsync(UserId)).Find(p => p.Id == Profile)
+                ?? throw new InvalidOperationException("Profile not found.");
+            available = available.Where(t => profile.Tonies.Any(a => a.Character.ExternalCharacterId == t.Id && a.Character.Household?.ExternalId == t.HouseholdId)).ToList();
+        }
+        preview = null; selected = null; mode = null; replaceConfirmed = false; requestId = Guid.NewGuid();
+    }
+    private Task Review() => RunAsync(async () =>
+    {
+        if (ListeningProfileId.HasValue && Profile != ListeningProfileId) throw new WorkflowException("Choose your own listening profile.");
+        preview = await Uploads.PreviewAsync(UserId, Id, selected!.HouseholdId, selected.Id, mode!.Value, Profile);
+        album = preview.Album;
+    });
+    private Task Confirm() => RunAsync(async () =>
+    {
+        if (preview == null || (preview.Mode == AlbumUploadMode.Replace && !replaceConfirmed)) return;
+        if (ListeningProfileId.HasValue && preview.ProfileId != ListeningProfileId) throw new WorkflowException("Choose your own listening profile.");
+        var job = await Uploads.ConfirmAsync(UserId, preview, requestId);
+        Navigation.NavigateTo($"/albums/uploads/{job.Id}");
+    });
+}

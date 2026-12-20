@@ -1,0 +1,62 @@
+@page "/albums"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inherits BoxieHub.Components.Shared.FamilyPageBase
+@using BoxieHub.Services.Albums
+@using BoxieHub.Components.Shared
+@inject IAlbumService Albums
+
+<PageTitle>Albums - BoxieHub</PageTitle>
+<div class="workflow-page">
+    <header class="workflow-heading">
+        <div><p class="eyebrow">Choose something to listen to</p><h1>Albums</h1><p>Stories, songs, and little adventures. Ready for your Tonies.</p></div>
+        <div class="workflow-actions"><a class="btn btn-outline-primary" href="/library/add">Add audio</a><a class="btn btn-primary" href="/albums/new">Create album</a></div>
+    </header>
+    <nav class="workflow-tabs" aria-label="Library"><a class="active" href="/albums">Albums</a><a href="/library">All tracks</a><a href="/library/podcasts">Podcasts</a></nav>
+    <WorkflowFeedback Error="@Error" Notice="@Notice" Loading="@Loading" />
+    @if (!Loading)
+    {
+        <div class="workflow-toolbar">
+            <label class="visually-hidden" for="album-search">Search albums</label><input id="album-search" class="form-control" placeholder="Find an album…" @bind="search" @bind:event="oninput" />
+            <label class="form-check"><input class="form-check-input" type="checkbox" @bind="showHidden" /> Show hidden albums</label>
+        </div>
+        @if (Folder.HasValue && string.IsNullOrWhiteSpace(search))
+        {
+            <p><a href="/albums">All albums</a> / @(all.Find(a => a.Id == Folder)?.Title ?? "Folder")</p>
+        }
+        <div class="artwork-grid">
+            @foreach (var album in Visible)
+            {
+                <article class="artwork-card">
+                    <a href="/albums/@album.Id" class="artwork-link"><AlbumArtwork Url="@covers.GetValueOrDefault(album.Id)" Title="@album.Title" Folder="@(album.Tracks.Count == 0)" /><h2>@album.Title</h2></a>
+                    <p>@album.Tracks.Count tracks · @Minutes(album) min @if (album.Hidden) { <span class="badge text-bg-secondary">Hidden</span> }</p>
+                    <div class="workflow-actions">
+                        @if (all.Any(a => a.ParentId == album.Id)) { <a class="btn btn-sm btn-outline-primary" href="/albums?folder=@album.Id">Open folder</a> }
+                        @if (album.Tracks.Count > 0) { <a class="btn btn-sm btn-primary" href="/albums/@album.Id/upload">Choose a Tonie</a> }
+                        <a class="btn btn-sm btn-link" href="/albums/@album.Id/edit">Edit</a>
+                    </div>
+                </article>
+            }
+        </div>
+        @if (!Visible.Any())
+        {
+            <div class="workflow-empty"><i class="bi bi-collection-play"></i><h2>@(all.Count == 0 ? "Your next adventure starts here" : "No albums here yet")</h2><p>Add audio to your library, then collect your favourite tracks into an album.</p><a class="btn btn-primary" href="/albums/new">Create an album</a></div>
+        }
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery] public int? Folder { get; set; }
+    private List<Album> all = [];
+    private Dictionary<int, string?> covers = [];
+    private string search = "";
+    private bool showHidden;
+    private IEnumerable<Album> Visible => all.Where(a => (showHidden || !a.Hidden) &&
+        (string.IsNullOrWhiteSpace(search) ? a.ParentId == Folder : a.Title.Contains(search, StringComparison.OrdinalIgnoreCase)));
+    private static string Minutes(Album album) => Math.Ceiling(album.Tracks.Sum(t => t.MediaLibraryItem.DurationSeconds) / 60).ToString("0");
+    protected override async Task LoadAsync()
+    {
+        all = await Albums.GetAlbumsAsync(UserId);
+        foreach (var album in all) covers[album.Id] = await Albums.GetCoverUrlAsync(UserId, album.Id);
+    }
+}

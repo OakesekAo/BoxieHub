@@ -1,6 +1,6 @@
 using BoxieHub.Services.Import;
 using FluentAssertions;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
 
@@ -9,187 +9,96 @@ namespace BoxieHub.Tests.Unit.Services;
 [Trait("Category", "Unit")]
 public class YouTubeImportServiceTests
 {
-    private readonly Mock<ILogger<YouTubeImportService>> _mockLogger;
-    private readonly YouTubeImportService _service;
+    private const string VideoUrl = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+    private const string PlaylistUrl = "https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
+    private readonly Mock<IYouTubeSource> _source = new(MockBehavior.Strict);
+    private YouTubeImportService Service => new(_source.Object, NullLogger<YouTubeImportService>.Instance);
 
-    public YouTubeImportServiceTests()
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(5400, true)]
+    [InlineData(5401, false)]
+    [InlineData(0, false)]
+    public async Task MetadataValidatesActualDuration(int seconds, bool valid)
     {
-        _mockLogger = new Mock<ILogger<YouTubeImportService>>();
-        _service = new YouTubeImportService(_mockLogger.Object);
-    }
-
-    [Fact]
-    public async Task GetVideoInfoAsync_WithValidUrl_ReturnsVideoInfo()
-    {
-        // Arrange
-        var url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"; // Rick Astley - Never Gonna Give You Up
-
-        // Act
-        var result = await _service.GetVideoInfoAsync(url);
-
-        // Assert
-        result.Should().NotBeNull();
-        result.IsValid.Should().BeTrue();
-        result.Title.Should().NotBeNullOrEmpty();
-        result.Duration.Should().BeGreaterThan(TimeSpan.Zero);
-        result.Duration.TotalSeconds.Should().BeLessThanOrEqualTo(5400); // Max 90 minutes
-    }
-
-    [Fact]
-    public async Task GetVideoInfoAsync_WithInvalidUrl_ReturnsInvalid()
-    {
-        // Arrange
-        var url = "https://www.youtube.com/watch?v=invalid_video_id_12345";
-
-        // Act
-        var result = await _service.GetVideoInfoAsync(url);
-
-        // Assert
-        result.Should().NotBeNull();
-        result.IsValid.Should().BeFalse();
-        result.ErrorMessage.Should().NotBeNullOrEmpty();
+        _source.Setup(s => s.GetVideoAsync(VideoUrl, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new YouTubeVideoInfo { Title = "A story", Duration = TimeSpan.FromSeconds(seconds) });
+        var result = await Service.GetVideoInfoAsync(VideoUrl);
+        result.IsValid.Should().Be(valid);
+        if (!valid) result.ErrorMessage.Should().NotBeNullOrWhiteSpace();
     }
 
     [Theory]
     [InlineData("not_a_url")]
-    [InlineData("https://example.com")]
     [InlineData("")]
-    public async Task GetVideoInfoAsync_WithMalformedUrl_ReturnsInvalid(string url)
+    [InlineData("https://example.com/watch?v=dQw4w9WgXcQ")]
+    [InlineData("https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ")]
+    [InlineData("https://www.youtube.com/watch?v=invalid_video_id_12345")]
+    public async Task InvalidVideoDoesNotReachNetwork(string url)
     {
-        // Act
-        var result = await _service.GetVideoInfoAsync(url);
+        (await Service.GetVideoInfoAsync(url)).IsValid.Should().BeFalse();
+        _source.VerifyNoOtherCalls();
+    }
 
-        // Assert
-        result.Should().NotBeNull();
+    [Fact]
+    public async Task MetadataFailureProducesUsefulPublicMessage()
+    {
+        _source.Setup(s => s.GetVideoAsync(VideoUrl, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpRequestException("403 https://private.example/?secret=hidden"));
+        var result = await Service.GetVideoInfoAsync(VideoUrl);
         result.IsValid.Should().BeFalse();
-        result.ErrorMessage.Should().NotBeNullOrEmpty();
+        result.ErrorMessage.Should().NotContain("secret").And.Contain("upload");
     }
 
     [Fact]
-    public async Task GetVideoInfoAsync_WithLongVideo_ReturnsInvalid()
+    public async Task DownloadForwardsStreamProgressAndCancellation()
     {
-        // Arrange - This is a 3+ hour video (example, may change)
-        var url = "https://www.youtube.com/watch?v=jNQXAC9IVRw"; // "Me at the zoo" but we'll test with any long video
-
-        // Act
-        var result = await _service.GetVideoInfoAsync(url);
-
-        // Assert
-        result.Should().NotBeNull();
-        if (result.IsValid && result.Duration.TotalSeconds > 5400)
-        {
-            // If the video is actually > 90 minutes, it should be invalid
-            Assert.Fail("Video longer than 90 minutes should be marked as invalid");
-        }
-    }
-
-    [Fact]
-    public async Task DownloadAudioAsync_WithValidUrl_ReturnsStream()
-    {
-        // Arrange
-        var url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-
-        // Act
-        using var stream = await _service.DownloadAudioAsync(url);
-
-        // Assert
-        stream.Should().NotBeNull();
-        stream.Length.Should().BeGreaterThan(0);
-        stream.CanRead.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task DownloadAudioAsync_WithProgressReporting_CallsProgress()
-    {
-        // Arrange
-        var url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+        using var cancellation = new CancellationTokenSource();
         var progressValues = new List<double>();
-        var progress = new Progress<double>(p => progressValues.Add(p));
-
-        // Act
-        using var stream = await _service.DownloadAudioAsync(url, progress);
-
-        // Assert
-        stream.Should().NotBeNull();
-        progressValues.Should().NotBeEmpty();
-        progressValues.Should().OnlyContain(p => p >= 0 && p <= 1);
+        var progress = new InlineProgress(progressValues.Add);
+        var bytes = new byte[] { 1, 2, 3 };
+        _source.Setup(s => s.DownloadAsync(VideoUrl, progress, cancellation.Token))
+            .Returns(() => { progress.Report(.5); progress.Report(1); return Task.FromResult<Stream>(new MemoryStream(bytes)); });
+        using var result = await Service.DownloadAudioAsync(VideoUrl, progress, cancellation.Token);
+        using var saved = new MemoryStream();
+        await result.CopyToAsync(saved);
+        saved.ToArray().Should().Equal(bytes);
+        progressValues.Should().Equal(.5, 1);
     }
 
     [Fact]
-    public async Task IsPlaylistUrlAsync_WithPlaylistUrl_ReturnsTrue()
+    public async Task PlaylistLimitsCountAndValidatesEachVideo()
     {
-        // Arrange
-        var url = "https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
-
-        // Act
-        var result = await _service.IsPlaylistUrlAsync(url);
-
-        // Assert
-        result.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task IsPlaylistUrlAsync_WithVideoUrl_ReturnsFalse()
-    {
-        // Arrange
-        var url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-
-        // Act
-        var result = await _service.IsPlaylistUrlAsync(url);
-
-        // Assert
-        result.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task GetPlaylistInfoAsync_WithValidPlaylist_ReturnsPlaylistInfo()
-    {
-        // Arrange
-        var url = "https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf";
-
-        // Act
-        var result = await _service.GetPlaylistInfoAsync(url);
-
-        // Assert
-        result.Should().NotBeNull();
+        _source.Setup(s => s.GetPlaylistAsync("PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new YouTubePlaylistInfo { Videos = Enumerable.Range(0, 60)
+                .Select(i => new YouTubeVideoInfo { Duration = TimeSpan.FromSeconds(i == 0 ? 5401 : 30) }).ToList() });
+        var result = await Service.GetPlaylistInfoAsync(PlaylistUrl);
         result.IsValid.Should().BeTrue();
-        result.Title.Should().NotBeNullOrEmpty();
-        result.Videos.Should().NotBeEmpty();
-        result.Videos.Should().HaveCountLessThanOrEqualTo(50); // Max 50 videos
+        result.VideoCount.Should().Be(50);
+        result.Videos[0].IsValid.Should().BeFalse();
+        result.Videos.Skip(1).Should().OnlyContain(v => v.IsValid);
     }
+
+    [Theory]
+    [InlineData(PlaylistUrl, true)]
+    [InlineData(VideoUrl, false)]
+    [InlineData("https://example.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf", false)]
+    public async Task PlaylistDetectionChecksHost(string url, bool expected)
+        => (await Service.IsPlaylistUrlAsync(url)).Should().Be(expected);
 
     [Fact]
-    public async Task GetPlaylistInfoAsync_WithInvalidPlaylist_ReturnsInvalid()
+    public async Task CancellationIsPreservedAcrossAllOperations()
     {
-        // Arrange
-        var url = "https://www.youtube.com/playlist?list=INVALID_PLAYLIST_ID";
-
-        // Act
-        var result = await _service.GetPlaylistInfoAsync(url);
-
-        // Assert
-        result.Should().NotBeNull();
-        result.IsValid.Should().BeFalse();
-        result.ErrorMessage.Should().NotBeNullOrEmpty();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service.GetVideoInfoAsync(VideoUrl, cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service.GetPlaylistInfoAsync(PlaylistUrl, cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service.DownloadAudioAsync(VideoUrl, ct: cancellation.Token));
+        _source.VerifyNoOtherCalls();
     }
 
-    [Fact(Skip = "YouTubeExplode handles cancellation internally - test not applicable")]
-    public async Task GetVideoInfoAsync_CancellationRequested_ThrowsOperationCanceledException()
+    private sealed class InlineProgress(Action<double> report) : IProgress<double>
     {
-        // Arrange
-        var url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
-        var cts = new CancellationTokenSource();
-        cts.Cancel();
-
-        // Act & Assert
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            async () => await _service.GetVideoInfoAsync(url, cts.Token));
-    }
-
-    [Fact(Skip = "YouTubeImportService uses primary constructor - null check not applicable")]
-    public void Constructor_WithNullLogger_ThrowsArgumentNullException()
-    {
-        // Act & Assert
-        Assert.Throws<ArgumentNullException>(() => new YouTubeImportService(null!));
+        public void Report(double value) => report(value);
     }
 }
