@@ -339,7 +339,8 @@ public class TonieServiceTests : IDisposable
         _mockBoxieClient.Setup(x => x.PatchCreativeTonieAsync(
             It.IsAny<string>(), It.IsAny<string>(), "household1", "tonie1", It.IsAny<string>(), 
             It.Is<List<ChapterDto>>(chapters => chapters.Count == 1), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(tonie);
+            .ReturnsAsync((string u, string p, string h, string t, string n, List<ChapterDto> chapters, CancellationToken ct) =>
+                new CreativeTonieDto { Id = t, HouseholdId = h, Name = n, ImageUrl = "", Chapters = chapters });
 
         // Act
         var result = await _service.DeleteChapterAsync(_testUserId, "household1", "tonie1", "chapter1");

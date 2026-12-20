@@ -72,13 +72,15 @@ try
         var current = await tonies.GetCreativeTonieDetailsAsync(credential.UserId, job.HouseholdId, job.TonieId, true, ct);
         var chapters = current.Chapters ?? [];
         var before = job.BeforeChapters;
-        if (chapters.Count != before.Count + 1 || !chapters.Take(before.Count).Select(c => (c.Id, c.Title)).SequenceEqual(before.Select(c => (c.Id, c.Title))))
+        // PATCH can regenerate existing IDs/file references. Check ordered
+        // original content metadata; physical playback is a separate acceptance.
+        if (chapters.Count != before.Count + 1 || !chapters.Take(before.Count).Select(c => (c.Title, c.Seconds)).SequenceEqual(before.Select(c => (c.Title, c.Seconds))))
             throw new InvalidOperationException("Existing chapters did not match the saved snapshot");
         if (chapters.Last().Title != marker) throw new InvalidOperationException("Test chapter missing");
         Console.WriteLine($"LIVE_JOB status={job.Status} tonie={current.Name} chapters_before={before.Count} chapters_after={chapters.Count} processing={current.Transcoding} errors={current.TranscodingErrors?.Count ?? 0}");
         if (job.Status != AlbumUploadStatus.Completed || current.Transcoding || current.TranscodingErrors?.Count > 0)
             Environment.ExitCode = 2;
-        else Console.WriteLine("LIVE_APPEND_PRESERVATION_PASS");
+        else Console.WriteLine("LIVE_APPEND_ORDERED_METADATA_PRESERVATION_PASS playback=requires_Toniebox");
         return;
     }
     var (list, stale) = await tonies.GetUserCreativeTonieAsync(credential.UserId, true, ct);

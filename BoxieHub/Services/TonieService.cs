@@ -2,6 +2,7 @@ using BoxieHub.Data;
 using BoxieHub.Models;
 using BoxieHub.Models.BoxieCloud;
 using BoxieHub.Services.BoxieCloud;
+using BoxieHub.Services.Albums;
 using BoxieHub.Services.Storage;
 using BoxieHub.Client.Models.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -290,6 +291,13 @@ public class TonieService : ITonieService
 
             if (result.Success)
             {
+                if (result.RequestedChapters != null && result.UpdatedTonie != null)
+                {
+                    await using var db = await _dbContextFactory.CreateDbContextAsync(ct);
+                    await ChapterIdentityReconciliation.ApplyAsync(db, householdId, tonieId,
+                        result.RequestedChapters, result.UpdatedTonie, ct);
+                    await db.SaveChangesAsync(ct);
+                }
                 _logger.LogInformation("Successfully uploaded audio '{Title}' to Tonie {TonieId}", chapterTitle, tonieId);
                 
                 // Refresh this specific Tonie from API
@@ -345,7 +353,7 @@ public class TonieService : ITonieService
                 return false;
             }
 
-            await _boxieCloudClient.PatchCreativeTonieAsync(
+            var updated = await _boxieCloudClient.PatchCreativeTonieAsync(
                 credentials.Username,
                 credentials.Password,
                 householdId,
@@ -358,6 +366,7 @@ public class TonieService : ITonieService
             
             // Update usage tracking - mark chapter as no longer used
             await using var dbContext = await _dbContextFactory.CreateDbContextAsync(ct);
+            await ChapterIdentityReconciliation.ApplyAsync(dbContext, householdId, tonieId, updatedChapters, updated, ct);
             var usageToDelete = await dbContext.MediaLibraryUsages
                 .Where(u => u.HouseholdId == householdId && 
                            u.TonieId == tonieId && 
@@ -367,10 +376,10 @@ public class TonieService : ITonieService
             if (usageToDelete.Any())
             {
                 dbContext.MediaLibraryUsages.RemoveRange(usageToDelete);
-                await dbContext.SaveChangesAsync(ct);
                 _logger.LogInformation("Removed {Count} usage tracking entries for chapter {ChapterId}", 
                     usageToDelete.Count, chapterId);
             }
+            await dbContext.SaveChangesAsync(ct);
             
             // Refresh this specific Tonie from API
             await RefreshTonieFromApiAsync(userId, householdId, tonieId, ct);
@@ -408,7 +417,7 @@ public class TonieService : ITonieService
                 newChapterOrder.Any(c => chapters.All(existing => existing.Id != c.Id)))
                 throw new WorkflowException("The Tonie's chapters changed. Refresh before reordering.");
             var ordered = newChapterOrder.Select(c => chapters.Single(existing => existing.Id == c.Id)).ToList();
-            await _boxieCloudClient.PatchCreativeTonieAsync(
+            var updated = await _boxieCloudClient.PatchCreativeTonieAsync(
                 credentials.Username,
                 credentials.Password,
                 householdId,
@@ -416,6 +425,9 @@ public class TonieService : ITonieService
                 current.Name,
                 ordered,
                 ct);
+            await using var db = await _dbContextFactory.CreateDbContextAsync(ct);
+            await ChapterIdentityReconciliation.ApplyAsync(db, householdId, tonieId, ordered, updated, ct);
+            await db.SaveChangesAsync(ct);
 
             _logger.LogInformation("Successfully reordered chapters for Tonie {TonieId}", tonieId);
             
@@ -462,7 +474,7 @@ public class TonieService : ITonieService
             chapter.Title = newTitle;
 
             // Update via API
-            await _boxieCloudClient.PatchCreativeTonieAsync(
+            var updated = await _boxieCloudClient.PatchCreativeTonieAsync(
                 credentials.Username,
                 credentials.Password,
                 householdId,
@@ -470,6 +482,9 @@ public class TonieService : ITonieService
                 tonie.Name,
                 tonie.Chapters!,
                 ct);
+            await using var db = await _dbContextFactory.CreateDbContextAsync(ct);
+            await ChapterIdentityReconciliation.ApplyAsync(db, householdId, tonieId, tonie.Chapters!, updated, ct);
+            await db.SaveChangesAsync(ct);
 
             _logger.LogInformation("Successfully updated chapter {ChapterId} title from '{OldTitle}' to '{NewTitle}'", 
                 chapterId, oldTitle, newTitle);
