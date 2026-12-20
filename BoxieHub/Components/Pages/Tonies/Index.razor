@@ -94,11 +94,12 @@
         <div class="alert alert-danger alert-dismissible fade show" role="alert">
             <h5><i class="bi bi-exclamation-triangle-fill"></i> Error Loading Tonies</h5>
             <p>@errorMessage</p>
-            <details class="mt-2">
-                <summary class="text-muted" style="cursor: pointer;">Technical Details</summary>
-                <pre class="mt-2 p-2 bg-light border rounded" style="font-size: 0.85em;">@errorDetails</pre>
-            </details>
-            <button type="button" class="btn-close" @onclick="() => { errorMessage = null; errorDetails = null; }"></button>
+            @if (!string.IsNullOrEmpty(errorReference))
+            {
+                <p class="small text-muted">Support reference: @errorReference</p>
+            }
+            <button class="btn btn-outline-danger btn-sm" @onclick="RefreshData" disabled="@isLoading">Try Again</button>
+            <button type="button" class="btn-close" aria-label="Dismiss error" @onclick="() => { errorMessage = null; errorReference = null; }"></button>
         </div>
     }
 
@@ -181,7 +182,7 @@
             }
         </div>
     }
-    else if (!isLoading)
+    else if (!isLoading && string.IsNullOrEmpty(errorMessage))
     {
         @if (!hasLinkedAccounts)
         {
@@ -235,7 +236,7 @@ private bool isLoading = true;
 private bool isStaleData = false;
 private bool hasLinkedAccounts = false;
 private string? errorMessage;
-private string? errorDetails;
+private string? errorReference;
 
 protected override async Task OnInitializedAsync()
 {
@@ -266,7 +267,7 @@ private async Task LoadData()
 {
     isLoading = true;
     errorMessage = null;
-    errorDetails = null;
+    errorReference = null;
         
     try
     {
@@ -276,7 +277,7 @@ private async Task LoadData()
         if (string.IsNullOrEmpty(userId))
         {
             errorMessage = "User not authenticated";
-            errorDetails = "No user ID found in authentication state";
+
             return;
         }
 
@@ -315,16 +316,13 @@ private async Task LoadData()
     catch (InvalidOperationException ex) when (ex.Message.Contains("No default Tonie Cloud account"))
     {
         errorMessage = "Please add a Tonie Cloud account first to view your Tonies.";
-        errorDetails = ex.ToString();
+
         Logger.LogWarning("User has no default Tonie account configured");
     }
     catch (Exception ex)
     {
         errorMessage = "Failed to load your Tonies. Please try again.";
-        errorDetails = $"Exception Type: {ex.GetType().Name}\n" +
-                      $"Message: {ex.Message}\n" +
-                      $"Stack Trace:\n{ex.StackTrace}";
-        Logger.LogError(ex, "Error loading Tonies");
+        ReportError(ex, "loading");
     }
     finally
     {
@@ -336,7 +334,7 @@ private async Task LoadData()
     {
         isLoading = true;
         errorMessage = null;
-        errorDetails = null;
+        errorReference = null;
         isStaleData = false;
         
         try
@@ -369,15 +367,20 @@ private async Task LoadData()
         catch (Exception ex)
         {
             errorMessage = "Failed to refresh your Tonies. Please try again.";
-            errorDetails = $"Exception Type: {ex.GetType().Name}\n" +
-                          $"Message: {ex.Message}\n" +
-                          $"Stack Trace:\n{ex.StackTrace}";
-            Logger.LogError(ex, "Error refreshing Tonies");
+            ReportError(ex, "refreshing");
         }
         finally
         {
             isLoading = false;
         }
+    }
+
+    private void ReportError(Exception exception, string operation)
+    {
+        errorReference = Guid.NewGuid().ToString("N");
+        // Exception messages can contain upstream response data. Log only safe diagnostics.
+        Logger.LogError("Tonie {Operation} failed. Reference {Reference}; exception {ExceptionType}; stack {StackTrace}",
+            operation, errorReference, exception.GetType().Name, exception.StackTrace);
     }
 
     private string FormatDuration(float seconds)
