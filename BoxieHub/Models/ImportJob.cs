@@ -33,6 +33,18 @@ public class ImportJob
     public float? SourceDurationSeconds { get; set; }
     
     /// <summary>
+    /// Category for the imported item (e.g., "Music", "Podcast", "Educational")
+    /// </summary>
+    [MaxLength(50)]
+    public string? Category { get; set; }
+
+    /// <summary>
+    /// Optional tags for organizing content (comma-separated)
+    /// </summary>
+    [MaxLength(200)]
+    public string? Tags { get; set; }
+    
+    /// <summary>
     /// Current status as string (for database storage)
     /// </summary>
     [Required]

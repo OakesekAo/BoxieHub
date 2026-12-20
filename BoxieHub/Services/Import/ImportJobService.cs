@@ -12,15 +12,18 @@ public class ImportJobService : IImportJobService
 {
     private readonly IDbContextFactory<ApplicationDbContext> _dbContextFactory;
     private readonly IYouTubeImportService _youtubeService;
+    private readonly IPodcastImportService _podcastService;
     private readonly ILogger<ImportJobService> _logger;
 
     public ImportJobService(
         IDbContextFactory<ApplicationDbContext> dbContextFactory,
         IYouTubeImportService youtubeService,
+        IPodcastImportService podcastService,
         ILogger<ImportJobService> logger)
     {
         _dbContextFactory = dbContextFactory;
         _youtubeService = youtubeService;
+        _podcastService = podcastService;
         _logger = logger;
     }
 
@@ -29,6 +32,7 @@ public class ImportJobService : IImportJobService
         string youtubeUrl,
         string? customTitle = null,
         string? customDescription = null,
+        string? category = null,
         CancellationToken ct = default)
     {
         _logger.LogInformation("Creating YouTube import job for user {UserId}: {Url}", 
@@ -79,6 +83,7 @@ public class ImportJobService : IImportJobService
             SourceDescription = description,
             SourceThumbnailUrl = thumbnailUrl,
             SourceDurationSeconds = (float)videoInfo.Duration.TotalSeconds,
+            Category = category ?? "Other",
             StatusEnum = ImportJobStatus.Pending,
             StatusMessage = "Waiting to start...",
             Created = DateTimeOffset.UtcNow
@@ -87,8 +92,8 @@ public class ImportJobService : IImportJobService
         dbContext.ImportJobs.Add(job);
         await dbContext.SaveChangesAsync(ct);
 
-        _logger.LogInformation("Created import job {JobId} for video: {Title}", 
-            job.Id, videoInfo.Title);
+        _logger.LogInformation("Created import job {JobId} for video: {Title} (Category: {Category})", 
+            job.Id, videoInfo.Title, job.Category);
 
         return job;
     }
@@ -96,38 +101,87 @@ public class ImportJobService : IImportJobService
     public async Task<List<ImportJob>> CreateYouTubeBatchImportAsync(
         string userId,
         List<string> youtubeUrls,
+        string? category = null,
+        string? tags = null,
         CancellationToken ct = default)
     {
-        _logger.LogInformation("Creating batch YouTube import for user {UserId}: {Count} videos", 
-            userId, youtubeUrls.Count);
-        
+        _logger.LogInformation("Creating batch YouTube import for user {UserId}: {Count} videos (Category: {Category}, Tags: {Tags})", 
+            userId, youtubeUrls.Count, category ?? "Other", tags ?? "none");
+
+        // Fetch all video info in parallel for much faster processing
+        _logger.LogInformation("Fetching video info for {Count} videos in parallel", youtubeUrls.Count);
+        var videoInfoTasks = youtubeUrls.Select(url => 
+            _youtubeService.GetVideoInfoAsync(url, ct)).ToList();
+
+        var videoInfoResults = await Task.WhenAll(videoInfoTasks);
+
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(ct);
+
         var jobs = new List<ImportJob>();
-        var errors = new List<string>();
-        
-        foreach (var url in youtubeUrls)
+
+        for (int i = 0; i < youtubeUrls.Count; i++)
         {
-            try
+            var url = youtubeUrls[i];
+            var videoInfo = videoInfoResults[i];
+
+            if (!videoInfo.IsValid)
             {
-                var job = await CreateYouTubeImportJobAsync(userId, url, null, null, ct);
-                jobs.Add(job);
+                _logger.LogWarning("Skipping invalid video {Url}: {Error}", url, videoInfo.ErrorMessage);
+                continue;
             }
-            catch (Exception ex)
+
+            // Truncate fields to fit database constraints
+            var title = videoInfo.Title;
+            if (title?.Length > 500)
             {
-                _logger.LogWarning(ex, "Failed to create import job for URL: {Url}", url);
-                errors.Add($"{url}: {ex.Message}");
-                // Continue with other videos even if one fails
+                title = title.Substring(0, 497) + "...";
+                _logger.LogWarning("Truncated title for video {VideoId} from {OriginalLength} to 500 characters", 
+                    videoInfo.Id, videoInfo.Title?.Length);
             }
+
+            var description = videoInfo.Description;
+            if (description?.Length > 2000)
+            {
+                description = description.Substring(0, 1997) + "...";
+                _logger.LogWarning("Truncated description for video {VideoId} from {OriginalLength} to 2000 characters", 
+                    videoInfo.Id, videoInfo.Description?.Length);
+            }
+
+            var thumbnailUrl = videoInfo.ThumbnailUrl;
+            if (thumbnailUrl?.Length > 1024)
+            {
+                thumbnailUrl = thumbnailUrl.Substring(0, 1024);
+                _logger.LogWarning("Truncated thumbnail URL for video {VideoId} from {OriginalLength} to 1024 characters", 
+                    videoInfo.Id, videoInfo.ThumbnailUrl?.Length);
+            }
+
+            var job = new ImportJob
+            {
+                UserId = userId,
+                Source = ImportSource.YouTube,
+                SourceUrl = url,
+                SourceTitle = title,
+                SourceDescription = description,
+                SourceThumbnailUrl = thumbnailUrl,
+                SourceDurationSeconds = (float)videoInfo.Duration.TotalSeconds,
+                Category = category ?? "Other", // Use provided category or default to "Other"
+                Tags = tags, // Apply tags to all videos in the batch
+                StatusEnum = ImportJobStatus.Pending,
+                StatusMessage = "Waiting to start...",
+                Created = DateTimeOffset.UtcNow
+            };
+
+            jobs.Add(job);
         }
-        
-        _logger.LogInformation("Created {SuccessCount}/{TotalCount} import jobs for batch import", 
-            jobs.Count, youtubeUrls.Count);
-        
-        if (errors.Any())
-        {
-            _logger.LogWarning("Batch import had {ErrorCount} failures: {Errors}", 
-                errors.Count, string.Join("; ", errors));
-        }
-        
+
+        // Save all jobs in one transaction - much faster than individual saves
+        _logger.LogInformation("Saving {Count} import jobs to database in bulk", jobs.Count);
+        dbContext.ImportJobs.AddRange(jobs);
+        await dbContext.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Successfully created {SuccessCount}/{TotalCount} import jobs with category '{Category}'", 
+            jobs.Count, youtubeUrls.Count, category ?? "Other");
+
         return jobs;
     }
 
@@ -178,5 +232,58 @@ public class ImportJobService : IImportJobService
         _logger.LogInformation("Cancelled import job {JobId}", jobId);
         
         return true;
+    }
+    
+    public async Task<ImportJob> CreatePodcastImportJobAsync(
+        string userId,
+        string feedUrl,
+        PodcastEpisode episode,
+        CancellationToken ct = default)
+    {
+        _logger.LogInformation("Creating podcast import job for user {UserId}: {Title}",
+            userId, episode.Title);
+
+        await using var dbContext = await _dbContextFactory.CreateDbContextAsync(ct);
+
+        // Truncate fields to fit database constraints
+        var title = episode.Title;
+        if (title?.Length > 500)
+        {
+            title = title.Substring(0, 497) + "...";
+        }
+
+        var description = episode.Description;
+        if (description?.Length > 2000)
+        {
+            description = description.Substring(0, 1997) + "...";
+        }
+
+        var imageUrl = episode.ImageUrl;
+        if (imageUrl?.Length > 1024)
+        {
+            imageUrl = imageUrl.Substring(0, 1024);
+        }
+
+        var job = new ImportJob
+        {
+            UserId = userId,
+            Source = ImportSource.Podcast,
+            SourceUrl = episode.AudioUrl,
+            SourceTitle = title,
+            SourceDescription = description,
+            SourceThumbnailUrl = imageUrl,
+            SourceDurationSeconds = (float)episode.Duration.TotalSeconds,
+            StatusEnum = ImportJobStatus.Pending,
+            StatusMessage = "Waiting to start...",
+            Created = DateTimeOffset.UtcNow
+        };
+
+        dbContext.ImportJobs.Add(job);
+        await dbContext.SaveChangesAsync(ct);
+
+        _logger.LogInformation("Created podcast import job {JobId} for episode: {Title}",
+            job.Id, episode.Title);
+
+        return job;
     }
 }

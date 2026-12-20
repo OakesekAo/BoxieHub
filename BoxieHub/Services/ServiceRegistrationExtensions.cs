@@ -47,6 +47,9 @@ public static class ServiceRegistrationExtensions
         services.AddScoped<IMediaLibraryService, MediaLibraryService>();
         services.AddScoped<IStoragePreferenceService, StoragePreferenceService>();
         
+        // Register toast notification service
+        services.AddScoped<IToastService, ToastService>();
+        
         // Register file storage services
         services.AddFileStorageServices(configuration);
         
@@ -109,24 +112,46 @@ public static class ServiceRegistrationExtensions
             return sp.GetRequiredService<DatabaseFileStorageService>();
         });
         
+        // Register storage migration tool (admin only)
+        if (!string.IsNullOrEmpty(accessKey) && !string.IsNullOrEmpty(secretKey))
+        {
+            services.AddScoped<IDatabaseToS3Migrator, DatabaseToS3Migrator>();
+        }
         
         return services;
     }
     
     /// <summary>
-    /// Registers import services (YouTube, background processor)
+    /// Registers import services (YouTube, Podcast, background processor)
     /// </summary>
     private static IServiceCollection AddImportServices(this IServiceCollection services)
     {
         // Register YouTube import service
         services.AddScoped<IYouTubeImportService, YouTubeImportService>();
         
+        // Register Podcast import service
+        services.AddScoped<IPodcastImportService, PodcastImportService>();
+        
+        // Register Saved Podcast service
+        services.AddScoped<ISavedPodcastService, SavedPodcastService>();
+        
         // Register import job service
         services.AddScoped<IImportJobService, ImportJobService>();
+        
+        // Register Tonie upload job service
+        services.AddScoped<Tonie.ITonieUploadJobService, Tonie.TonieUploadJobService>();
+        
+        
+        // Register audio analysis service for duration verification
+        services.AddScoped<BoxieHub.Services.Audio.IAudioAnalysisService, BoxieHub.Services.Audio.AudioAnalysisService>();
         
         // Register background job processor as singleton (runs once per app lifetime)
         services.AddSingleton<ImportJobProcessor>();
         services.AddHostedService(sp => sp.GetRequiredService<ImportJobProcessor>());
+        
+        // Register Tonie upload job processor as singleton
+        services.AddSingleton<Tonie.TonieUploadJobProcessor>();
+        services.AddHostedService(sp => sp.GetRequiredService<Tonie.TonieUploadJobProcessor>());
         
         return services;
     }
