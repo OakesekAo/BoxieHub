@@ -66,6 +66,9 @@ public class AlbumUploadProcessor(IServiceScopeFactory scopes, ILogger<AlbumUplo
             var (username, password) = await credentials.GetUnprotectedCredentialsAsync(job.UserId);
             if (job.Status == AlbumUploadStatus.Transcoding)
             {
+                using var polling = await TonieMutationGate.EnterAsync(job.HouseholdId, job.TonieId, ct);
+                await db.Entry(job).ReloadAsync(ct);
+                if (job.Status != AlbumUploadStatus.Transcoding) return;
                 await CheckTranscodingAsync(db, job, tonies, ct);
                 return;
             }
@@ -147,6 +150,7 @@ public class AlbumUploadProcessor(IServiceScopeFactory scopes, ILogger<AlbumUplo
             await db.SaveChangesAsync(ct);
             // Tonie Cloud assigns chapter IDs. Persist its response before polling.
             var updated = await cloud.PatchCreativeTonieAsync(username, password, job.HouseholdId, job.TonieId, current.Name, chapters, ct);
+            await ChapterIdentityReconciliation.ApplyAsync(db, job.HouseholdId, job.TonieId, chapters, updated, ct);
             if (updated.Chapters == null || updated.Chapters.Count != chapters.Count ||
                 updated.Chapters.Skip(offset).Select(c => c.Title).SequenceEqual(tracks.Select(t => t.Title)) == false ||
                 updated.Chapters.Any(c => string.IsNullOrWhiteSpace(c.Id)))

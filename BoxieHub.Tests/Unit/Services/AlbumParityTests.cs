@@ -147,6 +147,20 @@ public class AlbumParityTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LaterAppendRetainsEarlierAlbumAndUsageWhenCloudReassignsEveryId()
+    {
+        f.ReassignEveryChapter = true;
+        var first = await f.QueueAsync();
+        await f.ProcessAsync(first.Id);
+        var second = await f.QueueAsync();
+        await f.ProcessAsync(second.Id);
+        Assert.Equal(2, (await f.Uploads.GetCurrentAlbumsAsync(Owner, [f.Current]))["home/tonie"].Count);
+        await using var db = await f.Factory.CreateDbContextAsync();
+        var ids = f.Current.Chapters!.Select(c => c.Id).ToHashSet();
+        Assert.All(await db.MediaLibraryUsages.ToListAsync(), u => Assert.Contains(u.ChapterId, ids));
+    }
+
+    [Fact]
     public async Task CloudTranscodingMustFinishBeforeCompletion()
     {
         f.TranscodeAfterPatch = true;

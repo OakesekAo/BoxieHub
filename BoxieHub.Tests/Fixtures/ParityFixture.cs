@@ -31,6 +31,7 @@ public sealed class ParityFixture : IAsyncDisposable
         Chapters = [new ChapterDto { Id = "old", Title = "Existing story", Seconds = 60, File = "old-file" }]
     };
     public bool TranscodeAfterPatch { get; set; }
+    public bool ReassignEveryChapter { get; set; }
 
     public ParityFixture(DbContextOptions<ApplicationDbContext>? options = null)
     {
@@ -53,7 +54,7 @@ public sealed class ParityFixture : IAsyncDisposable
                     Id = t, HouseholdId = h, Name = n, ImageUrl = "", Transcoding = TranscodeAfterPatch,
                     ChaptersPresent = chapters.Count, ChaptersRemaining = 99 - chapters.Count,
                     SecondsPresent = chapters.Sum(c => c.Seconds), SecondsRemaining = 5400 - chapters.Sum(c => c.Seconds),
-                    Chapters = chapters.Select((c, i) => new ChapterDto { Id = c.Id == "old" ? "old" : $"server-{i}",
+                    Chapters = chapters.Select((c, i) => new ChapterDto { Id = ReassignEveryChapter ? Guid.NewGuid().ToString() : c.Id == "old" ? "old" : $"server-{i}",
                         Title = c.Title, File = c.File, Seconds = c.Seconds, Transcoding = TranscodeAfterPatch }).ToList()
                 };
                 return Current;

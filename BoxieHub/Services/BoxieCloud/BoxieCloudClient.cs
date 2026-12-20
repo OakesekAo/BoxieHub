@@ -380,7 +380,7 @@ public class BoxieCloudClient : IBoxieCloudClient
             });
             
             // Step 4: Patch Tonie with updated chapters
-            await PatchCreativeTonieAsync(
+            var updated = await PatchCreativeTonieAsync(
                 username, 
                 password, 
                 householdId, 
@@ -395,7 +395,9 @@ public class BoxieCloudClient : IBoxieCloudClient
             {
                 Success = true,
                 Message = $"Successfully uploaded '{title}' to Tonie",
-                TracksProcessed = 1
+                TracksProcessed = 1,
+                RequestedChapters = chapters,
+                UpdatedTonie = updated
             };
         }
         catch (Exception ex)
