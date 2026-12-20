@@ -261,7 +261,7 @@ public class PodcastImportServiceTests
         // Arrange
         var audioData = new byte[10000];
         var progressValues = new List<double>();
-        var progress = new Progress<double>(p => progressValues.Add(p));
+        var progress = new InlineProgress(p => progressValues.Add(p));
 
         _mockHttpMessageHandler
             .Protected()
@@ -363,4 +363,9 @@ public class PodcastImportServiceTests
                 Content = new StringContent(content, Encoding.UTF8, "application/xml")
             });
     }
+    private sealed class InlineProgress(Action<double> report) : IProgress<double>
+    {
+        public void Report(double value) => report(value);
+    }
+
 }

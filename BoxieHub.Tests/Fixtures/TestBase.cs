@@ -13,6 +13,7 @@ namespace BoxieHub.Tests.Fixtures;
 public abstract class TestBase
 {
     protected ApplicationDbContext DbContext { get; private set; }
+    protected DbContextOptions<ApplicationDbContext> DatabaseOptions { get; private set; } = default!;
 
     [SetUp]
     public void SetUpDatabase()
@@ -21,6 +22,7 @@ public abstract class TestBase
             .UseInMemoryDatabase(databaseName: $"BoxieHub_Test_{Guid.NewGuid()}")
             .Options;
 
+        DatabaseOptions = options;
         DbContext = new ApplicationDbContext(options);
         DbContext.Database.EnsureCreated();
     }

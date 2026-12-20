@@ -49,27 +49,34 @@ public class ImportJobProcessor : BackgroundService
         _logger.LogInformation("Import job processor started");
 
         // Poll for pending jobs on startup (in case app restarted)
-        await EnqueuePendingJobsAsync(stoppingToken);
+        var recovery = EnqueuePendingJobsAsync(stoppingToken);
 
-        // Process jobs from queue
-        await foreach (var jobId in _jobQueue.Reader.ReadAllAsync(stoppingToken))
+        try
         {
-            var cts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-            _activeJobs[jobId] = cts;
-
-            try
+            // Process jobs from queue
+            await foreach (var jobId in _jobQueue.Reader.ReadAllAsync(stoppingToken))
             {
-                await ProcessJobAsync(jobId, cts.Token);
+                var cts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+                _activeJobs[jobId] = cts;
+    
+                try
+                {
+                    await ProcessJobAsync(jobId, cts.Token);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Unhandled error processing job {JobId}", jobId);
+                }
+                finally
+                {
+                    _activeJobs.TryRemove(jobId, out _);
+                    cts.Dispose();
+                }
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Unhandled error processing job {JobId}", jobId);
-            }
-            finally
-            {
-                _activeJobs.TryRemove(jobId, out _);
-                cts.Dispose();
-            }
+        }
+        finally
+        {
+            await recovery;
         }
 
         _logger.LogInformation("Import job processor stopped");

@@ -289,8 +289,13 @@ public class MediaLibraryService : IMediaLibraryService
             // Remove usages
             dbContext.MediaLibraryUsages.RemoveRange(item.Usages);
             
-            // Delete file from S3 storage
-            if (item.FileUpload != null && !string.IsNullOrEmpty(item.FileUpload.StoragePath))
+            // Shared podcast blobs can outlive one subscriber's library entry.
+            var fileId = item.FileUploadId;
+            var shared = await dbContext.MediaLibraryItems.AnyAsync(m => m.Id != id && m.FileUploadId == fileId, ct)
+                || await dbContext.PodcastEpisodeCache.AnyAsync(e => e.FileUploadId == fileId, ct)
+                || await dbContext.ContentItems.AnyAsync(c => c.UploadId == fileId, ct)
+                || await dbContext.Characters.AnyAsync(c => c.CustomImageId == fileId, ct);
+            if (!shared && item.FileUpload != null && !string.IsNullOrEmpty(item.FileUpload.StoragePath))
             {
                 try
                 {

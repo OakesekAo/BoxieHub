@@ -49,7 +49,7 @@
                         
                         <div class="mb-3">
                             <label class="form-label">Password *</label>
-                            <InputText type="password" class="form-control" @bind-Value="model.Password" placeholder="••••••••" />
+                            <InputText type="password" class="form-control" @bind-Value="model.Password" placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢" />
                             <ValidationMessage For="@(() => model.Password)" class="text-danger" />
                             <div class="form-text">Your Tonie Cloud password (encrypted before storage)</div>
                         </div>
@@ -116,6 +116,7 @@
 
     private async Task SaveAccount()
     {
+        model.TonieUsername = model.TonieUsername.Trim();
         isSaving = true;
         errorMessage = null;
         successMessage = null;
@@ -125,7 +126,7 @@
             // Step 1: Test credentials by attempting authentication
             try
             {
-                await AuthService.GetAccessTokenAsync(model.TonieUsername, model.Password);
+                await AuthService.ValidateCredentialsAsync(model.TonieUsername.Trim(), model.Password);
             }
             catch (Exception ex)
             {

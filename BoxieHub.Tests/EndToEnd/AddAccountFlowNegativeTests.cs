@@ -61,11 +61,11 @@ public class AddAccountFlowNegativeTests : TestContext
         Services.AddSingleton(authStateProviderMock.Object);
 
         _authServiceMock = new Mock<IBoxieAuthService>();
-        _authServiceMock.Setup(x => x.GetAccessTokenAsync(
+        _authServiceMock.Setup(x => x.ValidateCredentialsAsync(
             It.IsAny<string>(),
             It.IsAny<string>(),
             It.IsAny<CancellationToken>()))
-            .ReturnsAsync("mock-access-token");
+            .Returns(Task.CompletedTask);
 
         Services.AddSingleton(_authServiceMock.Object);
         Services.AddSingleton<NavigationManager>(new MockNavigationManager());
@@ -143,7 +143,7 @@ public class AddAccountFlowNegativeTests : TestContext
     public async Task AddAccount_WithNetworkError_ShouldShowError()
     {
         // Arrange
-        _authServiceMock.Setup(x => x.GetAccessTokenAsync(
+        _authServiceMock.Setup(x => x.ValidateCredentialsAsync(
             It.IsAny<string>(),
             It.IsAny<string>(),
             It.IsAny<CancellationToken>()))
@@ -173,7 +173,7 @@ public class AddAccountFlowNegativeTests : TestContext
     public async Task AddAccount_WithUnauthorizedError_ShouldShowError()
     {
         // Arrange
-        _authServiceMock.Setup(x => x.GetAccessTokenAsync(
+        _authServiceMock.Setup(x => x.ValidateCredentialsAsync(
             It.IsAny<string>(),
             "WrongPassword",
             It.IsAny<CancellationToken>()))

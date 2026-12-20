@@ -22,6 +22,8 @@ public interface ITonieUploadJobService
     /// Get upload job by ID
     /// </summary>
     Task<TonieUploadJob?> GetJobByIdAsync(int jobId, CancellationToken ct = default);
+
+    Task<TonieUploadJob?> GetUserJobByIdAsync(int jobId, string userId, CancellationToken ct = default);
     
     /// <summary>
     /// Get all upload jobs for a user (with pagination)

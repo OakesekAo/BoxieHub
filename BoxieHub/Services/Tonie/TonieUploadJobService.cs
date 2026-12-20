@@ -72,6 +72,13 @@ public class TonieUploadJobService : ITonieUploadJobService
             .FirstOrDefaultAsync(j => j.Id == jobId, ct);
     }
 
+    public async Task<TonieUploadJob?> GetUserJobByIdAsync(int jobId, string userId, CancellationToken ct = default)
+    {
+        await using var db = await _dbContextFactory.CreateDbContextAsync(ct);
+        return await db.TonieUploadJobs.Include(j => j.MediaLibraryItem)
+            .FirstOrDefaultAsync(j => j.Id == jobId && j.UserId == userId, ct);
+    }
+
     public async Task<List<TonieUploadJob>> GetUserJobsAsync(
         string userId,
         int take = 50,

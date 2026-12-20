@@ -51,27 +51,34 @@ public class TonieUploadJobProcessor : BackgroundService
         _logger.LogInformation("Tonie upload job processor started");
 
         // Poll for pending jobs on startup (in case app restarted)
-        await EnqueuePendingJobsAsync(stoppingToken);
+        var recovery = EnqueuePendingJobsAsync(stoppingToken);
 
-        // Process jobs from queue
-        await foreach (var jobId in _jobQueue.Reader.ReadAllAsync(stoppingToken))
+        try
         {
-            var cts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-            _activeJobs[jobId] = cts;
-
-            try
+            // Process jobs from queue
+            await foreach (var jobId in _jobQueue.Reader.ReadAllAsync(stoppingToken))
             {
-                await ProcessJobAsync(jobId, cts.Token);
+                var cts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+                _activeJobs[jobId] = cts;
+    
+                try
+                {
+                    await ProcessJobAsync(jobId, cts.Token);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Unhandled error processing Tonie upload job {JobId}", jobId);
+                }
+                finally
+                {
+                    _activeJobs.TryRemove(jobId, out _);
+                    cts.Dispose();
+                }
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Unhandled error processing Tonie upload job {JobId}", jobId);
-            }
-            finally
-            {
-                _activeJobs.TryRemove(jobId, out _);
-                cts.Dispose();
-            }
+        }
+        finally
+        {
+            await recovery;
         }
 
         _logger.LogInformation("Tonie upload job processor stopped");
@@ -91,7 +98,8 @@ public class TonieUploadJobProcessor : BackgroundService
                 .Where(j => j.Status == nameof(TonieUploadJobStatus.Pending) ||
                            j.Status == nameof(TonieUploadJobStatus.Preparing) ||
                            j.Status == nameof(TonieUploadJobStatus.Compressing) ||
-                           j.Status == nameof(TonieUploadJobStatus.Uploading))
+                           j.Status == nameof(TonieUploadJobStatus.Uploading) ||
+                           j.Status == nameof(TonieUploadJobStatus.Refreshing))
                 .OrderBy(j => j.Created)
                 .Select(j => j.Id)
                 .ToListAsync(ct);
@@ -101,7 +109,7 @@ public class TonieUploadJobProcessor : BackgroundService
                 _logger.LogInformation("Re-queuing {Count} pending Tonie upload jobs", pendingJobs.Count);
                 foreach (var jobId in pendingJobs)
                 {
-                    await EnqueueJobAsync(jobId);
+                    await _jobQueue.Writer.WriteAsync(jobId, ct);
                 }
             }
         }
