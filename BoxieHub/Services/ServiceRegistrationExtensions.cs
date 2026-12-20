@@ -128,7 +128,15 @@ public static class ServiceRegistrationExtensions
     private static IServiceCollection AddImportServices(this IServiceCollection services)
     {
         // Register YouTube import service
-        services.AddScoped<IYouTubeSource, YoutubeExplodeSource>();
+        services.AddOptions<YtDlpOptions>().BindConfiguration("YouTubeDownloader");
+        services.AddSingleton<IYtDlpRunner, YtDlpRunner>();
+        services.AddScoped<YtDlpSource>();
+        services.AddScoped<YoutubeExplodeSource>();
+        services.AddScoped<IYouTubeSource>(sp => new FallbackYouTubeSource(
+            sp.GetRequiredService<YtDlpSource>(), sp.GetRequiredService<YoutubeExplodeSource>(),
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<YtDlpOptions>>(),
+            sp.GetRequiredService<ILogger<FallbackYouTubeSource>>()));
+        services.AddHostedService<YtDlpUpdater>();
         services.AddScoped<IYouTubeImportService, YouTubeImportService>();
         
         // Register Podcast import service
