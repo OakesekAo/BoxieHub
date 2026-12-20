@@ -57,6 +57,82 @@ public class TonieServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CachedTonies_OnlyIncludeTheUsersHouseholds()
+    {
+        _dbContext.Households.AddRange(
+            new Household
+            {
+                Name = "Mine", ExternalId = "mine",
+                Members = [new HouseholdMember { UserId = _testUserId }],
+                Characters = [new Character { Name = "Mine", ExternalCharacterId = "my-tonie",
+                    Type = BoxieHub.Client.Models.Enums.CharacterType.Creative }]
+            },
+            new Household
+            {
+                Name = "Private", ExternalId = "private",
+                Members = [new HouseholdMember { UserId = "other-user" }],
+                Characters = [new Character { Name = "Private", ExternalCharacterId = "private-tonie",
+                    Type = BoxieHub.Client.Models.Enums.CharacterType.Creative }]
+            });
+        await _dbContext.SaveChangesAsync();
+
+        var (tonies, _) = await _service.GetUserCreativeTonieAsync(_testUserId);
+        Assert.Equal("my-tonie", Assert.Single(tonies).Id);
+    }
+
+    [Fact]
+    public async Task UnlinkingAccount_PreservesAnotherMembersHousehold()
+    {
+        await SetupDefaultCredential();
+        var credential = await _dbContext.TonieCredentials.SingleAsync();
+        _dbContext.Households.Add(new Household
+        {
+            Name = "Shared", ExternalId = "shared",
+            Members = [new HouseholdMember { UserId = _testUserId }, new HouseholdMember { UserId = "other-user" }],
+            Characters = [new Character { Name = "Shared Tonie", ExternalCharacterId = "shared-tonie",
+                Type = BoxieHub.Client.Models.Enums.CharacterType.Creative }]
+        });
+        await _dbContext.SaveChangesAsync();
+
+        await _service.DeleteAccountDataAsync(credential.Id);
+        var (tonies, _) = await _service.GetUserCreativeTonieAsync("other-user");
+        Assert.Equal("shared-tonie", Assert.Single(tonies).Id);
+        await using var verification = new ApplicationDbContext(_dbOptions);
+        Assert.False(await verification.HouseholdMembers.AnyAsync(m => m.UserId == _testUserId));
+    }
+
+    [Fact]
+    public async Task CachedDetails_CannotBeReadByAnotherUser()
+    {
+        _dbContext.Households.Add(new Household
+        {
+            Name = "Private", ExternalId = "private",
+            Members = [new HouseholdMember { UserId = "other-user" }],
+            Characters = [new Character { Name = "Private", ExternalCharacterId = "private-tonie",
+                LastSyncedAt = DateTimeOffset.UtcNow,
+                Type = BoxieHub.Client.Models.Enums.CharacterType.Creative }]
+        });
+        await _dbContext.SaveChangesAsync();
+        // The caller has no linked account; foreign cached data must not bypass authentication.
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.GetCreativeTonieDetailsAsync(_testUserId, "private", "private-tonie"));
+    }
+
+    [Fact]
+    public async Task CustomImage_CannotBeRemovedByAnotherUser()
+    {
+        _dbContext.Households.Add(new Household
+        {
+            Name = "Private", ExternalId = "private",
+            Members = [new HouseholdMember { UserId = "other-user" }],
+            Characters = [new Character { Name = "Private", ExternalCharacterId = "private-tonie",
+                Type = BoxieHub.Client.Models.Enums.CharacterType.Creative }]
+        });
+        await _dbContext.SaveChangesAsync();
+        Assert.False(await _service.DeleteCustomTonieImageAsync(_testUserId, "private", "private-tonie"));
+    }
+
+    [Fact]
     public async Task GetUserCreativeTonieAsync_WithValidUser_ReturnsAllTonies()
     {
         // Arrange

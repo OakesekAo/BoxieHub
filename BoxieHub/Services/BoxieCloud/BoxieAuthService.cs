@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using System.Text.Json;
 using System.Net.Http.Json;
 using BoxieHub.Models.BoxieCloud;
 using Microsoft.Extensions.Caching.Memory;
@@ -14,20 +14,22 @@ public class BoxieAuthService : IBoxieAuthService
     private readonly HttpClient _httpClient;
     private readonly IMemoryCache _cache;
     private readonly ILogger<BoxieAuthService> _logger;
-    private readonly ConcurrentDictionary<string, DateTime> _tokenExpiry = new();
+    private readonly TimeProvider _timeProvider;
+    private sealed record CachedToken(string Value, DateTimeOffset ReuseUntil);
     
     private const string TOKEN_ENDPOINT = "https://login.tonies.com/auth/realms/tonies/protocol/openid-connect/token";
     private const string CLIENT_ID = "my-tonies";
-    private const int TOKEN_SAFETY_BUFFER_MINUTES = 5; // Refresh 5min before actual expiry
     
     public BoxieAuthService(
         HttpClient httpClient, 
         IMemoryCache cache,
-        ILogger<BoxieAuthService> logger)
+        ILogger<BoxieAuthService> logger,
+        TimeProvider? timeProvider = null)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _cache = cache ?? throw new ArgumentNullException(nameof(cache));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
     
     /// <summary>
@@ -41,41 +43,27 @@ public class BoxieAuthService : IBoxieAuthService
             throw new ArgumentException("Password is required", nameof(password));
         
         var cacheKey = $"tonie_token_{username}";
-        var expiryKey = $"tonie_expiry_{username}";
-        
-        // Try to get from cache first and check if still valid
-        if (_cache.TryGetValue(cacheKey, out string? cachedToken) && 
-            !string.IsNullOrEmpty(cachedToken) &&
-            _tokenExpiry.TryGetValue(expiryKey, out var expiry) &&
-            DateTime.UtcNow < expiry.AddMinutes(-TOKEN_SAFETY_BUFFER_MINUTES))
+        if (_cache.TryGetValue(cacheKey, out CachedToken? cached) &&
+            cached != null && _timeProvider.GetUtcNow() < cached.ReuseUntil)
         {
-            var timeRemaining = expiry - DateTime.UtcNow;
-            _logger.LogDebug("Using cached token for {Username} (expires in {Minutes:F1}min)", 
-                username, timeRemaining.TotalMinutes);
-            return cachedToken;
+            return cached.Value;
         }
-        
-        // Request new token (expired or not in cache)
-        if (_tokenExpiry.ContainsKey(expiryKey))
-        {
-            _logger.LogInformation("Token expired or expiring soon for {Username}, requesting new token", username);
-        }
-        else
-        {
-            _logger.LogInformation("No cached token for {Username}, requesting new token", username);
-        }
-        
+
+        // Start the lifetime before the HTTP request so network time cannot extend it.
+        var requestedAt = _timeProvider.GetUtcNow();
         var tokenResponse = await RequestTokenAsync(username, password, ct);
-        
-        // Cache with expiration and track expiry time
-        var expiryTime = DateTime.UtcNow.AddSeconds(tokenResponse.ExpiresIn);
-        var cacheExpiration = TimeSpan.FromSeconds(tokenResponse.ExpiresIn).Subtract(TimeSpan.FromMinutes(TOKEN_SAFETY_BUFFER_MINUTES));
-        
-        _cache.Set(cacheKey, tokenResponse.AccessToken, cacheExpiration);
-        _tokenExpiry[expiryKey] = expiryTime;
-        
-        _logger.LogInformation("Token cached for {Username} (expires at {ExpiryTime:HH:mm:ss} UTC, ~{Minutes}min)", 
-            username, expiryTime, tokenResponse.ExpiresIn / 60);
+        var lifetime = TimeSpan.FromSeconds(tokenResponse.ExpiresIn);
+        var expiresAt = requestedAt + lifetime;
+        if (_timeProvider.GetUtcNow() >= expiresAt)
+            throw new InvalidOperationException("Tonie Cloud returned a token that expired during authentication. Please try again.");
+
+        // Reserve 10% for short tokens, capped at five minutes for longer tokens.
+        var buffer = TimeSpan.FromSeconds(Math.Min(300, tokenResponse.ExpiresIn * 0.1));
+        var reuseUntil = expiresAt - buffer;
+        if (_timeProvider.GetUtcNow() < reuseUntil)
+            _cache.Set(cacheKey, new CachedToken(tokenResponse.AccessToken, reuseUntil), reuseUntil);
+
+        _logger.LogInformation("OAuth token received with lifetime {LifetimeSeconds}s", tokenResponse.ExpiresIn);
         return tokenResponse.AccessToken;
     }
     
@@ -93,7 +81,7 @@ public class BoxieAuthService : IBoxieAuthService
     {
         _logger.LogInformation("Requesting token with client_id: {ClientId}", CLIENT_ID);
         
-        var request = new FormUrlEncodedContent(new Dictionary<string, string>
+        using var request = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "password",
             ["username"] = username,
@@ -103,18 +91,24 @@ public class BoxieAuthService : IBoxieAuthService
         
         try
         {
-            var response = await _httpClient.PostAsync(TOKEN_ENDPOINT, request, ct);
+            using var response = await _httpClient.PostAsync(TOKEN_ENDPOINT, request, ct);
             
             if (!response.IsSuccessStatusCode)
             {
-                var errorContent = await response.Content.ReadAsStringAsync(ct);
-                _logger.LogError("OAuth token request failed with status {StatusCode}: {Error}", 
-                    response.StatusCode, errorContent);
+                _logger.LogWarning("OAuth token request failed with status {StatusCode}", response.StatusCode);
                 response.EnsureSuccessStatusCode(); // Will throw with details
             }
             
             var tokenResponse = await response.Content.ReadFromJsonAsync<TonieTokenResponse>(cancellationToken: ct);
-            return tokenResponse ?? throw new InvalidOperationException("Failed to deserialize token response");
+            if (tokenResponse == null || string.IsNullOrWhiteSpace(tokenResponse.AccessToken) || tokenResponse.ExpiresIn <= 0)
+                throw new InvalidOperationException("Tonie Cloud returned an invalid token response.");
+            return tokenResponse;
+        }
+        catch (JsonException)
+        {
+            // Do not include the response body or parser diagnostics: they may contain tokens.
+            _logger.LogWarning("OAuth token response was malformed");
+            throw new InvalidOperationException("Tonie Cloud returned an invalid token response.");
         }
         catch (HttpRequestException ex)
         {
