@@ -9,7 +9,7 @@ RUN dotnet publish BoxieHub/BoxieHub.csproj -c Release -o /out /p:UseAppHost=fal
 
 FROM node:24-bookworm-slim AS javascript
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 ARG YTDLP_RELEASE=latest
 COPY --from=javascript /usr/local/bin/node /usr/local/bin/node
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl libatomic1 ffmpeg \
