@@ -137,6 +137,7 @@ public class TonieService : ITonieService
         
         // Get user's households from database
         var households = await dbContext.Households
+            .Where(h => h.Members.Any(m => m.UserId == userId))
             .Include(h => h.Characters.Where(c => c.Type == CharacterType.Creative))
                 .ThenInclude(c => c.CustomImage)
             .ToListAsync(ct);
@@ -154,6 +155,7 @@ public class TonieService : ITonieService
             
             // Re-query after sync
             households = await dbContext.Households
+                .Where(h => h.Members.Any(m => m.UserId == userId))
                 .Include(h => h.Characters.Where(c => c.Type == CharacterType.Creative))
                 .ToListAsync(ct);
             
@@ -201,6 +203,8 @@ public class TonieService : ITonieService
         if (!forceRefresh)
         {
             character = await dbContext.Characters
+                .Where(c => c.Household!.Members.Any(m => m.UserId == userId))
+                .Include(c => c.Household)
                 .Include(c => c.CustomImage)
                 .FirstOrDefaultAsync(c => 
                     c.ExternalCharacterId == tonieId && 
@@ -230,8 +234,11 @@ public class TonieService : ITonieService
         if (character == null)
         {
             character = await dbContext.Characters
+                .Where(c => c.Household!.Members.Any(m => m.UserId == userId))
+                .Include(c => c.Household)
                 .Include(c => c.CustomImage)
-                .FirstOrDefaultAsync(c => c.ExternalCharacterId == tonieId, ct);
+                .FirstOrDefaultAsync(c => c.ExternalCharacterId == tonieId &&
+                    c.Household!.ExternalId == householdExternalId, ct);
         }
 
         if (character != null)
@@ -482,6 +489,8 @@ public class TonieService : ITonieService
         {
             // Find the character
             var character = await dbContext.Characters
+                .Where(c => c.Household!.Members.Any(m => m.UserId == userId))
+                .Include(c => c.Household)
                 .Include(c => c.CustomImage)
                 .FirstOrDefaultAsync(c => 
                     c.ExternalCharacterId == tonieId && 
@@ -612,6 +621,8 @@ public class TonieService : ITonieService
         {
             // Find the character
             var character = await dbContext.Characters
+                .Where(c => c.Household!.Members.Any(m => m.UserId == userId))
+                .Include(c => c.Household)
                 .Include(c => c.CustomImage)
                 .FirstOrDefaultAsync(c => 
                     c.ExternalCharacterId == tonieId && 
@@ -689,6 +700,7 @@ public class TonieService : ITonieService
             // Find or create household
             var household = await dbContext.Households
                 .Include(h => h.Characters)
+                .Include(h => h.Members)
                 .FirstOrDefaultAsync(h => h.ExternalId == householdDto.Id, ct);
 
             if (household == null)
@@ -705,6 +717,10 @@ public class TonieService : ITonieService
             {
                 household.Name = householdDto.Name;
             }
+
+            // Membership is established only from the authenticated upstream household list.
+            if (!household.Members.Any(m => m.UserId == userId))
+                household.Members.Add(new HouseholdMember { UserId = userId, Created = DateTimeOffset.UtcNow });
 
             household.LastSyncedAt = DateTimeOffset.UtcNow;
 
@@ -763,8 +779,9 @@ public class TonieService : ITonieService
             ct);
 
         var character = await dbContext.Characters
+            .Where(c => c.Household!.Members.Any(m => m.UserId == userId))
             .Include(c => c.CustomImage)
-            .FirstOrDefaultAsync(c => c.ExternalCharacterId == tonieId, ct);
+            .FirstOrDefaultAsync(c => c.ExternalCharacterId == tonieId && c.Household!.ExternalId == householdId, ct);
 
         if (character != null)
         {
@@ -868,6 +885,12 @@ public class TonieService : ITonieService
 
         foreach (var household in households)
         {
+            if (household.Members.Any(m => m.UserId != userId))
+            {
+                dbContext.HouseholdMembers.RemoveRange(household.Members.Where(m => m.UserId == userId));
+                continue;
+            }
+
             // Count creative tonies (characters) before deletion
             var creativeTonieCount = household.Characters.Count(c => c.Type == CharacterType.Creative);
             deletedCharacters += creativeTonieCount;
